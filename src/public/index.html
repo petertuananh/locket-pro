@@ -1168,6 +1168,20 @@
               </div>
             </div>
 
+            <!-- Invite Token -->
+            <div id="uprofile-token-row" class="py-2 flex items-center justify-between gap-2">
+              <span class="text-gray-400 flex items-center gap-1.5 shrink-0">
+                <i data-lucide="key" class="w-3.5 h-3.5 text-gray-500"></i>
+                <span>Invite Token:</span>
+              </span>
+              <div class="flex items-center gap-1.5 truncate">
+                <span id="uprofile-token" class="font-mono text-amber-300 text-[11px] truncate">-</span>
+                <button onclick="copyUserProfileToken()" class="p-1 text-gray-400 hover:text-amber-400 transition" title="Sao chép Invite Token">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
             <!-- Device Model & iOS Version -->
             <div id="uprofile-device-row" class="py-2 flex items-center justify-between gap-2">
               <span class="text-gray-400 flex items-center gap-1.5 shrink-0">
@@ -1177,6 +1191,15 @@
               <span id="uprofile-device" class="text-gray-300 text-[11px] truncate">iPhone 15 Pro (iOS 17.4.1)</span>
             </div>
           </div>
+        </div>
+
+        <!-- Section: Celebrity Preview Images -->
+        <div id="uprofile-celebrity-previews" class="hidden p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
+          <h4 class="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Ảnh bìa người nổi tiếng (Celebrity Preview)</span>
+          </h4>
+          <div id="uprofile-celebrity-images-grid" class="grid grid-cols-3 gap-2"></div>
         </div>
 
         <!-- Section: Friends List of this user (Bấm vào bất kỳ bạn bè nào sẽ mở tiếp profile của họ) -->

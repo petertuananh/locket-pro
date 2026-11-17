@@ -2496,6 +2496,17 @@ async function openUserProfile(identifier, pushHistory = true) {
       linkEl.href = profile.invite_link || '#';
     }
 
+    const tokenRow = document.getElementById('uprofile-token-row');
+    const tokenEl = document.getElementById('uprofile-token');
+    if (tokenRow && tokenEl) {
+      if (profile.invite_token) {
+        tokenRow.classList.remove('hidden');
+        tokenEl.textContent = profile.invite_token;
+      } else {
+        tokenRow.classList.add('hidden');
+      }
+    }
+
     const deviceRow = document.getElementById('uprofile-device-row');
     const deviceEl = document.getElementById('uprofile-device');
     if (deviceRow && deviceEl) {
@@ -2504,6 +2515,22 @@ async function openUserProfile(identifier, pushHistory = true) {
         deviceEl.textContent = `${profile.device_model || 'Thiết bị Apple'} (${profile.ios_version || 'iOS'})`;
       } else {
         deviceEl.textContent = 'Ứng dụng Locket Camera';
+      }
+    }
+
+    // Celebrity Preview Images
+    const celebSection = document.getElementById('uprofile-celebrity-previews');
+    const celebGrid = document.getElementById('uprofile-celebrity-images-grid');
+    if (celebSection && celebGrid) {
+      if (profile.celebrity_invite_image_urls && profile.celebrity_invite_image_urls.length > 0) {
+        celebSection.classList.remove('hidden');
+        celebGrid.innerHTML = profile.celebrity_invite_image_urls.map(url => `
+          <div class="aspect-square rounded-xl overflow-hidden border border-amber-400/30 bg-black">
+            <img src="${url}" alt="Preview" class="w-full h-full object-cover hover:scale-105 transition">
+          </div>
+        `).join('');
+      } else {
+        celebSection.classList.add('hidden');
       }
     }
 
@@ -2530,10 +2557,35 @@ async function openUserProfile(identifier, pushHistory = true) {
             </div>
           `;
         }).join('');
+      } else if (mutualFriends && mutualFriends.length > 0) {
+        friendsListEl.innerHTML = `
+          <div class="col-span-full mb-1 text-[11px] text-amber-400 font-bold flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3 h-3"></i>
+            <span>Bạn bè kết nối trên hệ thống (${mutualFriends.length}):</span>
+          </div>
+          ${mutualFriends.map(f => {
+            const friendName = (f.first_name ? `${f.first_name} ${f.last_name || ''}`.trim() : (f.username || f.uid));
+            const friendSub = f.username ? `@${f.username}` : (f.uid ? `${f.uid.substring(0, 10)}...` : '');
+            const friendAvatar = f.profile_picture_url || DEFAULT_AVATAR;
+            const friendId = f.username || f.uid;
+            return `
+              <div onclick="openUserProfile('${friendId}')" class="p-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 hover:border-amber-400 cursor-pointer flex items-center justify-between gap-2.5 transition group" title="Nhấn để xem hồ sơ @${f.username || f.uid}">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <img src="${friendAvatar}" alt="${escapeHtml(friendName)}" class="w-8 h-8 rounded-full object-cover border border-amber-500/40 shrink-0" onerror="this.src=DEFAULT_AVATAR">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-white group-hover:text-amber-400 truncate transition">${escapeHtml(friendName)}</p>
+                    <p class="text-[10px] text-amber-300 font-mono truncate">${escapeHtml(friendSub)}</p>
+                  </div>
+                </div>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+              </div>
+            `;
+          }).join('')}
+        `;
       } else {
         friendsListEl.innerHTML = `
           <div class="col-span-full py-4 text-center text-gray-500 text-xs">
-            ${profile.celebrity ? 'Tài khoản nổi tiếng đã đạt giới hạn bạn bè tối đa (3000).' : 'Danh sách bạn bè riêng tư hoặc tài khoản chưa công khai.'}
+            ${profile.celebrity ? `Tài khoản nổi tiếng có ${friendsCount || 3000} bạn bè trên Locket.` : 'Danh sách bạn bè riêng tư (Locket chỉ cho phép chính chủ xem danh sách bạn bè qua bảo mật Firebase).'}
           </div>
         `;
       }
@@ -2639,6 +2691,17 @@ function copyUserProfileLink() {
   }
   navigator.clipboard.writeText(link).then(() => {
     showToast(`Đã sao chép link Locket: ${link} 📋`, 'success');
+  });
+}
+
+function copyUserProfileToken() {
+  if (!currentProfileData || !currentProfileData.profile || !currentProfileData.profile.invite_token) {
+    showToast('Người dùng chưa có Invite Token', 'info');
+    return;
+  }
+  const token = currentProfileData.profile.invite_token;
+  navigator.clipboard.writeText(token).then(() => {
+    showToast(`Đã sao chép Invite Token: ${token} 📋`, 'success');
   });
 }
 

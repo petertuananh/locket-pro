@@ -309,11 +309,22 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
   try {
     const { client, account: activeAccount } = await locketManager.getActiveClientForUser(req.user.id);
     const myUid = client.session.uid;
-    let identifier = req.params.identifier.trim().replace(/^@/, '');
+    let identifier = decodeURIComponent(req.params.identifier).trim().replace(/^@/, '');
+    let inviteToken = null;
 
-    if (identifier.includes('locket.cam/')) {
-      const match = identifier.match(/locket\.cam\/([a-zA-Z0-9_.-]+)/);
-      if (match) identifier = match[1];
+    // Hỗ trợ trích xuất invite token hoặc username từ các định dạng link Locket:
+    // 1. https://locket.camera/invites/<token>
+    // 2. https://locket.page.link/?link=https%3A%2F%2Flocket.camera%2Finvites%2F<token>...
+    // 3. Raw 44-character invite token (28 ký tự UID + 16 ký tự secret)
+    // 4. https://locket.cam/<username>
+    if (identifier.includes('invites%2F') || identifier.includes('/invites/')) {
+      const matchToken = identifier.match(/invites(?:%2F|\/)([a-zA-Z0-9]+)/);
+      if (matchToken) inviteToken = matchToken[1];
+    } else if (/^[a-zA-Z0-9]{44}$/.test(identifier)) {
+      inviteToken = identifier;
+    } else if (identifier.includes('locket.cam/')) {
+      const matchUser = identifier.match(/locket\.cam\/([a-zA-Z0-9_.-]+)/);
+      if (matchUser) identifier = matchUser[1];
     }
 
     // Nạp danh sách bạn bè của tài khoản hiện tại trước để đối chiếu
@@ -323,38 +334,58 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
       if (myUid) userFriendsCache.set(myUid, myFriends);
     } catch (_) {}
 
-    // 1. Kiểm tra xem identifier có phải là một tài khoản trong database LocketAccount không
-    const dbAccount = await prisma.locketAccount.findFirst({
-      where: {
-        OR: [
-          { locket_uid: identifier },
-          { username: { equals: identifier, mode: 'insensitive' } },
-          { email: { equals: identifier, mode: 'insensitive' } }
-        ]
-      }
-    });
-
     let targetUid = null;
     let targetUsername = null;
     let baseProfile = null;
-    let inviteToken = null;
 
-    if (dbAccount) {
-      targetUid = dbAccount.locket_uid;
-      targetUsername = dbAccount.username;
-      baseProfile = {
-        uid: dbAccount.locket_uid,
-        username: dbAccount.username,
-        first_name: dbAccount.first_name,
-        last_name: dbAccount.last_name,
-        profile_picture_url: dbAccount.avatar_url,
-        email: dbAccount.email,
-        phone_number: null,
-        device_model: dbAccount.device_model,
-        ios_version: dbAccount.ios_version,
-        is_local_account: true,
-        created_at: dbAccount.created_at
-      };
+    // Nếu người dùng truyền trực tiếp Invite Token hoặc Link Invite:
+    if (inviteToken) {
+      try {
+        const userInvite = await client.friends.fetchUserByInviteToken(inviteToken);
+        if (userInvite && userInvite.user) {
+          baseProfile = { 
+            ...userInvite.user, 
+            celebrity_data: userInvite.celebrity_data,
+            celebrity_invite_image_urls: userInvite.user.celebrity_invite_image_urls || []
+          };
+          targetUid = baseProfile.uid;
+          targetUsername = baseProfile.username;
+        }
+      } catch (e) {
+        console.warn('Lỗi fetchUserByInviteToken từ raw token:', e.message);
+      }
+    }
+
+    // 1. Kiểm tra xem identifier có phải là một tài khoản trong database LocketAccount không
+    let dbAccount = null;
+    if (!targetUid) {
+      dbAccount = await prisma.locketAccount.findFirst({
+        where: {
+          OR: [
+            { locket_uid: identifier },
+            { username: { equals: identifier, mode: 'insensitive' } },
+            { email: { equals: identifier, mode: 'insensitive' } }
+          ]
+        }
+      });
+
+      if (dbAccount) {
+        targetUid = dbAccount.locket_uid;
+        targetUsername = dbAccount.username;
+        baseProfile = {
+          uid: dbAccount.locket_uid,
+          username: dbAccount.username,
+          first_name: dbAccount.first_name,
+          last_name: dbAccount.last_name,
+          profile_picture_url: dbAccount.avatar_url,
+          email: dbAccount.email,
+          phone_number: null,
+          device_model: dbAccount.device_model,
+          ios_version: dbAccount.ios_version,
+          is_local_account: true,
+          created_at: dbAccount.created_at
+        };
+      }
     }
 
     // 2. Kiểm tra nếu identifier trùng với một người trong danh sách bạn bè của tôi
@@ -393,13 +424,17 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
           if (inviteToken) {
             const userInvite = await client.friends.fetchUserByInviteToken(inviteToken);
             if (userInvite && userInvite.user) {
-              baseProfile = { ...userInvite.user, celebrity_data: userInvite.celebrity_data };
+              baseProfile = { 
+                ...userInvite.user, 
+                celebrity_data: userInvite.celebrity_data,
+                celebrity_invite_image_urls: userInvite.user.celebrity_invite_image_urls || []
+              };
               targetUid = baseProfile.uid;
               targetUsername = baseProfile.username || targetUsername;
             }
           }
         } catch (e) {
-          console.warn('Lỗi resolve invite token:', e.message);
+          console.warn('Lỗi resolve invite token từ username:', e.message);
         }
       }
     }
@@ -418,6 +453,29 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
       }
     }
 
+    // 6. Luôn cố gắng resolve Invite Token & Invite Card nếu có username mà chưa có inviteToken
+    if (targetUsername && !inviteToken) {
+      try {
+        inviteToken = await client.friends.resolveInviteTokenFromUsername(targetUsername);
+        if (inviteToken) {
+          const userInvite = await client.friends.fetchUserByInviteToken(inviteToken);
+          if (userInvite) {
+            if (userInvite.user) {
+              baseProfile = { ...baseProfile, ...userInvite.user };
+            }
+            if (userInvite.celebrity_data) {
+              baseProfile = { ...baseProfile, celebrity_data: userInvite.celebrity_data };
+            }
+            if (userInvite.user && userInvite.user.celebrity_invite_image_urls) {
+              baseProfile = { ...baseProfile, celebrity_invite_image_urls: userInvite.user.celebrity_invite_image_urls };
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Lỗi lấy bổ sung invite card:', e.message);
+      }
+    }
+
     // Nếu vẫn chưa có targetUid và baseProfile, thử tra cứu lại qua invite token nếu identifier chưa thử
     if (!targetUid && !baseProfile && identifier) {
       try {
@@ -425,7 +483,11 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
         if (inviteToken) {
           const userInvite = await client.friends.fetchUserByInviteToken(inviteToken);
           if (userInvite && userInvite.user) {
-            baseProfile = { ...userInvite.user, celebrity_data: userInvite.celebrity_data };
+            baseProfile = { 
+              ...userInvite.user, 
+              celebrity_data: userInvite.celebrity_data,
+              celebrity_invite_image_urls: userInvite.user.celebrity_invite_image_urls || []
+            };
             targetUid = baseProfile.uid;
             targetUsername = baseProfile.username || identifier;
           }
@@ -433,32 +495,42 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
       } catch (_) {}
     }
 
+    // Kiểm tra lại dbAccount nếu trước đó chưa tìm thấy theo identifier
+    if (!dbAccount && targetUid) {
+      dbAccount = await prisma.locketAccount.findFirst({
+        where: { locket_uid: targetUid }
+      });
+    }
+
     // Tổng hợp profile
     const profile = {
       uid: targetUid || identifier,
-      username: (locketProfile && locketProfile.username) || (baseProfile && baseProfile.username) || targetUsername || identifier,
+      username: (locketProfile && locketProfile.username) || (baseProfile && baseProfile.username) || targetUsername || (identifier.length !== 28 ? identifier : null),
       first_name: (locketProfile && locketProfile.first_name) || (baseProfile && baseProfile.first_name) || '',
       last_name: (locketProfile && locketProfile.last_name) || (baseProfile && baseProfile.last_name) || '',
       profile_picture_url: (locketProfile && locketProfile.profile_picture_url) || (baseProfile && baseProfile.profile_picture_url) || null,
       badge: (locketProfile && locketProfile.badge) || (baseProfile && baseProfile.badge) || (locketProfile && locketProfile.celebrity ? 'celebrity' : null),
       celebrity: Boolean((locketProfile && locketProfile.celebrity) || (baseProfile && baseProfile.celebrity)),
-      email: (baseProfile && baseProfile.email) || null,
+      celebrity_invite_image_urls: (baseProfile && baseProfile.celebrity_invite_image_urls) || (locketProfile && locketProfile.celebrity_invite_image_urls) || [],
+      email: (baseProfile && baseProfile.email) || (dbAccount && dbAccount.email) || null,
       phone_number: (baseProfile && baseProfile.phone_number) || null,
-      device_model: (baseProfile && baseProfile.device_model) || (locketProfile && locketProfile.device_model) || null,
-      ios_version: (baseProfile && baseProfile.ios_version) || (locketProfile && locketProfile.ios_version) || null,
-      is_local_account: Boolean(dbAccount)
+      device_model: (baseProfile && baseProfile.device_model) || (locketProfile && locketProfile.device_model) || (dbAccount && dbAccount.device_model) || null,
+      ios_version: (baseProfile && baseProfile.ios_version) || (locketProfile && locketProfile.ios_version) || (dbAccount && dbAccount.ios_version) || null,
+      is_local_account: Boolean(dbAccount),
+      invite_token: inviteToken || null
     };
 
     profile.display_name = profile.first_name ? `${profile.first_name} ${profile.last_name || ''}`.trim() : (profile.username || 'Người dùng Locket');
-    profile.invite_link = profile.username ? `https://locket.cam/${profile.username}` : '';
+    profile.invite_link = profile.username ? `https://locket.cam/${profile.username}` : (inviteToken ? `https://locket.camera/invites/${inviteToken}` : '');
+    profile.deep_link = inviteToken ? `https://locket.camera/invites/${inviteToken}` : '';
 
-    // 6. Kiểm tra mối quan hệ bạn bè với tài khoản active
+    // 7. Kiểm tra mối quan hệ bạn bè với tài khoản active
     const isMe = (profile.uid === myUid) || (activeAccount.username && profile.username && activeAccount.username.toLowerCase() === profile.username.toLowerCase());
     const isFriend = myFriends.some(f => f.uid === profile.uid || (f.username && profile.username && f.username.toLowerCase() === profile.username.toLowerCase()));
 
     profile.relationship = isMe ? 'self' : (isFriend ? 'friend' : 'none');
 
-    // 7. Lấy danh sách bạn bè của user này:
+    // 8. Lấy danh sách bạn bè của user này:
     let userFriends = [];
     let declaredFriendsCount = null;
 
@@ -483,14 +555,38 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
       declaredFriendsCount = locketProfile.celebrity_data.friend_count;
     }
 
-    // 8. Tính bạn chung (mutual friends)
+    // 9. Tính bạn chung và các tài khoản trong hệ thống đã kết nối với user này
     let mutualFriends = [];
     if (!isMe && myFriends.length > 0 && userFriends.length > 0) {
       const myFriendUids = new Set(myFriends.map(f => f.uid));
       mutualFriends = userFriends.filter(f => myFriendUids.has(f.uid));
     }
 
-    // 9. Lấy moments gần đây của người dùng này (nếu đã là bạn bè hoặc là chính mình)
+    // Nếu userFriends rỗng (tài khoản ngoại vi), tìm xem các tài khoản DB nào khác là bạn của user này
+    if (userFriends.length === 0 && !isMe) {
+      const allDbAccounts = await prisma.locketAccount.findMany({ select: { id: true, locket_uid: true, username: true, first_name: true, last_name: true, avatar_url: true } });
+      for (const dba of allDbAccounts) {
+        let fList = userFriendsCache.get(dba.locket_uid);
+        if (!fList) {
+          try {
+            const cl = await locketManager.getClient(dba);
+            fList = await cl.friends.getAllFriends();
+            userFriendsCache.set(dba.locket_uid, fList);
+          } catch (_) {}
+        }
+        if (fList && fList.some(f => f.uid === profile.uid || (f.username && profile.username && f.username.toLowerCase() === profile.username.toLowerCase()))) {
+          mutualFriends.push({
+            uid: dba.locket_uid,
+            username: dba.username,
+            first_name: dba.first_name,
+            last_name: dba.last_name,
+            profile_picture_url: dba.avatar_url
+          });
+        }
+      }
+    }
+
+    // 10. Lấy moments gần đây của người dùng này (nếu đã là bạn bè hoặc là chính mình)
     let recentMoments = [];
     if (isFriend || isMe) {
       try {
@@ -511,7 +607,7 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
       data: {
         profile,
         friends: userFriends || [],
-        friendsCount: declaredFriendsCount !== null ? declaredFriendsCount : (userFriends || []).length,
+        friendsCount: declaredFriendsCount !== null ? declaredFriendsCount : (userFriends.length || mutualFriends.length || 0),
         mutualFriends: mutualFriends || [],
         recentMoments: recentMoments || []
       }
