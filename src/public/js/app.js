@@ -1025,33 +1025,60 @@ async function startWebcam() {
   const video = document.getElementById('webcam-video');
   const needAudio = (webcamMode === 'video');
 
+  // Đảm bảo video live preview LUÔN TẮT TIẾNG để triệt tiêu hiện tượng vòng lặp hồi tiếp âm thanh (Acoustic Feedback Loop)
+  if (video) {
+    video.muted = true;
+    video.defaultMuted = true;
+    video.volume = 0;
+  }
+
   const videoConstraints = {
     width: { ideal: 1080 },
     height: { ideal: 1080 },
     facingMode: currentFacingMode
   };
 
+  // Cấu hình âm thanh nâng cao: Khử tiếng vọng (echo cancellation), Khử ồn (noise suppression), Tự cân bằng âm lượng (auto gain control)
+  const audioConstraints = needAudio ? {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+    channelCount: { ideal: 1 }
+  } : false;
+
   try {
     webcamStream = await navigator.mediaDevices.getUserMedia({
       video: videoConstraints,
-      audio: needAudio
+      audio: audioConstraints
     });
     if (video) {
+      video.muted = true;
+      video.defaultMuted = true;
+      video.volume = 0;
       video.srcObject = webcamStream;
       video.style.transform = currentFacingMode === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
     }
   } catch (err) {
     console.warn('getUserMedia with facingMode & audio failed, trying fallbacks:', err.message);
     try {
-      webcamStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+      webcamStream = await navigator.mediaDevices.getUserMedia({ 
+        video: videoConstraints, 
+        audio: needAudio ? true : false 
+      });
       if (video) {
+        video.muted = true;
+        video.defaultMuted = true;
+        video.volume = 0;
         video.srcObject = webcamStream;
         video.style.transform = currentFacingMode === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
       }
     } catch (e2) {
       try {
-        webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        webcamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: needAudio ? true : false });
         if (video) {
+          video.muted = true;
+          video.defaultMuted = true;
+          video.volume = 0;
           video.srcObject = webcamStream;
           video.style.transform = 'none';
         }
@@ -1079,6 +1106,11 @@ function stopWebcam() {
   if (webcamStream) {
     webcamStream.getTracks().forEach(track => track.stop());
     webcamStream = null;
+  }
+  const previewVideo = document.getElementById('webcam-recorded-video');
+  if (previewVideo) {
+    previewVideo.pause();
+    previewVideo.src = '';
   }
 }
 
@@ -1247,6 +1279,11 @@ function handleRecordingFinished() {
     return;
   }
 
+  // Tắt tạm thời live microphone của webcamStream để tránh mic thu tiếng từ loa khi phát video xem lại
+  if (webcamStream) {
+    webcamStream.getAudioTracks().forEach(track => { track.enabled = false; });
+  }
+
   const mime = (mediaRecorder && mediaRecorder.mimeType) ? mediaRecorder.mimeType : 'video/webm';
   const blob = new Blob(recordedChunks, { type: mime });
   recordedVideoBlob = blob;
@@ -1278,6 +1315,11 @@ function retakeWebcamRecording() {
   }
   if (previewOverlay) previewOverlay.classList.add('hidden');
   if (liveControls) liveControls.classList.remove('hidden');
+
+  // Mở lại microphone khi người dùng muốn quay lại
+  if (webcamStream) {
+    webcamStream.getAudioTracks().forEach(track => { track.enabled = true; });
+  }
 }
 
 function confirmWebcamRecording(showSuccessToast = true) {

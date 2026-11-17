@@ -235,8 +235,8 @@
                   <span id="webcam-record-timer" class="text-[11px] font-mono font-bold text-white tracking-wider">00:00 / 00:30</span>
                 </div>
 
-                <!-- Live Camera Video -->
-                <video id="webcam-video" autoplay playsinline class="w-full h-full object-cover transition-transform duration-300"></video>
+                <!-- Live Camera Video (Phải luôn có muted để tránh vòng lặp vọng âm mic - loa) -->
+                <video id="webcam-video" autoplay playsinline muted class="w-full h-full object-cover transition-transform duration-300"></video>
                 <canvas id="webcam-canvas" class="hidden"></canvas>
 
                 <!-- Recorded Video Preview Overlay -->
