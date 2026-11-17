@@ -304,6 +304,67 @@ router.post('/unblock', requireAuth, async (req, res) => {
   }
 });
 
+// Hàm lấy chính xác các khoảnh khắc (Moments) gần đây của một người dùng cụ thể
+async function fetchUserRecentMoments(client, targetUid, limit = 12) {
+  try {
+    const myUid = client.session.uid;
+    const idToken = await client.session.getValidToken();
+    const url = `https://firestore.googleapis.com/v1/projects/locket-4252a/databases/locket/documents/history/${myUid}:runQuery`;
+    
+    const structuredQuery = {
+      from: [{ collectionId: 'entries' }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: 'user' },
+          op: 'EQUAL',
+          value: { stringValue: targetUid }
+        }
+      },
+      orderBy: [
+        { field: { fieldPath: 'date' }, direction: 'DESCENDING' },
+        { field: { fieldPath: '__name__' }, direction: 'DESCENDING' }
+      ],
+      limit: Math.min(Math.max(limit, 1), 20)
+    };
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        ...client.device.defaultHeaders,
+        Authorization: `Bearer ${idToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({ structuredQuery })
+    });
+
+    if (!response.ok) return [];
+
+    const rows = await response.json();
+    const documents = (rows || []).flatMap(r => r.document ? [r.document] : []);
+
+    return documents.map(doc => {
+      const f = doc.fields || {};
+      const canonical_uid = f.canonical_uid?.stringValue || f.moment_uid?.stringValue || doc.name?.split('/').pop();
+      const thumbnail_url = f.thumbnail_url?.stringValue || f.image_url?.stringValue || '';
+      const video_url = f.video_url?.stringValue || null;
+      const caption = f.caption?.stringValue || '';
+      const date = f.date?.timestampValue || null;
+
+      return {
+        canonical_uid,
+        thumbnail_url,
+        video_url,
+        caption,
+        date
+      };
+    });
+  } catch (e) {
+    console.warn('Lỗi lấy recent moments cho targetUid:', targetUid, e.message);
+    return [];
+  }
+}
+
 // 9. Lấy full thông tin profile người dùng (Discord style)
 router.get('/profile/:identifier', requireAuth, async (req, res) => {
   try {
@@ -586,18 +647,14 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
       }
     }
 
-    // 10. Lấy moments gần đây của người dùng này (nếu đã là bạn bè hoặc là chính mình)
+    // 10. Lấy moments gần đây của chính xác người dùng này (nếu đã là bạn bè hoặc là chính mình)
     let recentMoments = [];
     if (isFriend || isMe) {
+      recentMoments = await fetchUserRecentMoments(client, profile.uid, 12);
+    } else if (dbAccount) {
       try {
-        const feedRes = await client.postApi('getLatestMomentV2', isMe ? { should_count_missed_moments: false } : { friend_uid: profile.uid });
-        recentMoments = (feedRes.data || []).slice(0, 12).map(m => ({
-          canonical_uid: m.canonical_uid,
-          thumbnail_url: m.thumbnail_url,
-          video_url: m.video_url || null,
-          caption: m.caption || '',
-          date: m.date
-        }));
+        const targetClient = await locketManager.getClient(dbAccount);
+        recentMoments = await fetchUserRecentMoments(targetClient, profile.uid, 12);
       } catch (_) {}
     }
 
