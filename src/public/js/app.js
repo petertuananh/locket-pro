@@ -594,13 +594,14 @@ function renderMomentCard(moment) {
 
       <!-- Reaction Emojis Bar -->
       <div class="p-2.5 bg-obsidian-850/80 flex items-center justify-around text-base">
-        <button onclick="sendMomentReaction('${momentId}', '❤️')" class="hover:scale-125 transition">❤️</button>
-        <button onclick="sendMomentReaction('${momentId}', '🔥')" class="hover:scale-125 transition">🔥</button>
-        <button onclick="sendMomentReaction('${momentId}', '😍')" class="hover:scale-125 transition">😍</button>
-        <button onclick="sendMomentReaction('${momentId}', '🥰')" class="hover:scale-125 transition">🥰</button>
-        <button onclick="sendMomentReaction('${momentId}', '😂')" class="hover:scale-125 transition">😂</button>
-        <button onclick="sendMomentReaction('${momentId}', '💛')" class="hover:scale-125 transition">💛</button>
-        <button onclick="sendMomentReaction('${momentId}', '🫶')" class="hover:scale-125 transition">🫶</button>
+        <button onclick="sendMomentReaction('${momentId}', '❤️')" class="hover:scale-125 transition" title="Yêu thích">❤️</button>
+        <button onclick="sendMomentReaction('${momentId}', '💗')" class="hover:scale-125 transition" title="Trái tim đập">💗</button>
+        <button onclick="sendMomentReaction('${momentId}', '🔥')" class="hover:scale-125 transition" title="Lửa nóng">🔥</button>
+        <button onclick="sendMomentReaction('${momentId}', '😍')" class="hover:scale-125 transition" title="Mê ly">😍</button>
+        <button onclick="sendMomentReaction('${momentId}', '🥰')" class="hover:scale-125 transition" title="Hạnh phúc">🥰</button>
+        <button onclick="sendMomentReaction('${momentId}', '😂')" class="hover:scale-125 transition" title="Cười lớn">😂</button>
+        <button onclick="sendMomentReaction('${momentId}', '💛')" class="hover:scale-125 transition" title="Trái tim vàng Locket">💛</button>
+        <button onclick="sendMomentReaction('${momentId}', '🫶')" class="hover:scale-125 transition" title="Bắn tim">🫶</button>
       </div>
     </div>
   `;
@@ -620,6 +621,7 @@ async function deleteMyMoment(momentUid) {
 
     if (res && res.success) {
       showToast('Đã xóa khoảnh khắc Locket thành công!', 'success');
+      closeMomentDetailModal();
       const card = document.getElementById(`moment-card-${momentUid}`) || document.querySelector(`[data-moment-id="${momentUid}"]`);
       if (card) {
         card.style.opacity = '0';
@@ -1914,6 +1916,7 @@ async function selectConversation(peerUid, peerName, peerAvatar, peerUsername, c
 
     const messages = res.data;
     container.innerHTML = messages.map(m => renderChatMessage(m)).join('');
+    lucide.createIcons();
     scrollChatToBottom();
   } catch (err) {
     console.error('Lỗi khi tải tin nhắn:', err);
@@ -1944,18 +1947,101 @@ function renderChatMessage(msg) {
   const isMe = msg.is_me === true || (myLocketUid && msg.sender_uid === myLocketUid);
   const text = msg.msg || msg.text || '';
   const time = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-  const reaction = msg.reaction || (msg.reactions && msg.reactions.length ? msg.reactions[0].emoji : null);
+  const msgId = msg.message_id || msg.id || ('temp_' + Math.random().toString(36).substring(2, 9));
+  const convId = msg.conversation_id || (activePeerDetails && activePeerDetails.conversationId) || '';
+
+  // Nhóm các reaction theo emoji
+  let reactionCounts = msg.reaction_counts;
+  if (!reactionCounts && msg.reactions && Array.isArray(msg.reactions)) {
+    reactionCounts = {};
+    for (const r of msg.reactions) {
+      if (r && r.emoji) {
+        reactionCounts[r.emoji] = (reactionCounts[r.emoji] || 0) + 1;
+      }
+    }
+  }
+
+  // Danh sách emoji đã thả bởi chính tôi
+  const myReactions = msg.my_reactions || (msg.reactions && Array.isArray(msg.reactions) 
+    ? msg.reactions.filter(r => r.is_me || (myLocketUid && r.sender === myLocketUid)).map(r => r.emoji) 
+    : []);
+
+  const hasRepliedMoment = Boolean(msg.reply_moment || msg.thumbnail_url);
+  const quickEmojis = ['❤️', '💗', '🔥', '😍', '🥰', '😂', '💛', '🫶', '😭', '✨'];
 
   return `
-    <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-full">
-      <div class="relative max-w-[80%] sm:max-w-[70%] px-4 py-2.5 rounded-2xl text-xs ${isMe ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-black font-semibold rounded-br-sm shadow-md' : 'bg-obsidian-800 text-gray-100 rounded-bl-sm border border-white/10'}">
-        <p class="whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(text)}</p>
-        <span class="text-[9px] ${isMe ? 'text-black/60' : 'text-gray-400'} block text-right mt-1 font-mono">${time}</span>
-        ${reaction ? `
-          <div class="absolute -bottom-2 ${isMe ? 'left-2' : 'right-2'} text-xs bg-obsidian-900 border border-white/20 rounded-full px-1.5 py-0.5 shadow flex items-center justify-center">
-            ${reaction}
-          </div>
-        ` : ''}
+    <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-full my-1.5 group/msg relative" data-msg-id="${escapeHtml(msgId)}">
+      
+      <div class="relative flex items-end gap-1.5 ${isMe ? 'flex-row-reverse' : 'flex-row'} max-w-[85%] sm:max-w-[75%]">
+        
+        <!-- Bubble Content -->
+        <div class="relative w-full px-3.5 py-2.5 rounded-2xl text-xs ${isMe ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-black font-medium rounded-br-sm shadow-md' : 'bg-obsidian-850 text-gray-100 rounded-bl-sm border border-white/10 shadow-sm'}">
+          
+          <!-- Replied Moment Card Preview -->
+          ${hasRepliedMoment ? `
+            <div onclick="openRepliedMomentImage('${escapeHtml(msg.thumbnail_url || '')}', '${escapeHtml(msg.reply_moment || '')}')" 
+                 class="mb-2 p-1.5 rounded-xl ${isMe ? 'bg-black/15 hover:bg-black/25 text-black border-black/20' : 'bg-black/40 hover:bg-black/60 text-white border-white/10'} border flex items-center gap-2 cursor-pointer transition select-none group/quote"
+                 title="Nhấn để xem khoảnh khắc được phản hồi">
+              ${msg.thumbnail_url ? `
+                <img src="${escapeHtml(msg.thumbnail_url)}" class="w-11 h-11 rounded-lg object-cover flex-shrink-0 border ${isMe ? 'border-black/30' : 'border-amber-400/40'} group-hover/quote:scale-105 transition" onerror="this.src=DEFAULT_AVATAR">
+              ` : `
+                <div class="w-11 h-11 rounded-lg bg-amber-500/20 flex items-center justify-center flex-shrink-0 text-amber-400">
+                  <i data-lucide="image" class="w-5 h-5"></i>
+                </div>
+              `}
+              <div class="min-w-0 flex-1">
+                <span class="text-[10px] font-bold ${isMe ? 'text-black' : 'text-amber-400'} flex items-center gap-1 leading-tight">
+                  <i data-lucide="reply" class="w-3 h-3"></i>
+                  <span>Đã phản hồi khoảnh khắc</span>
+                </span>
+                <span class="text-[9px] ${isMe ? 'text-black/70' : 'text-gray-400'} truncate block mt-0.5">Bấm để xem ảnh phóng to</span>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Message Text -->
+          ${text ? `<p class="whitespace-pre-wrap break-words leading-relaxed text-xs">${escapeHtml(text)}</p>` : ''}
+
+          <!-- Timestamp -->
+          <span class="text-[9px] ${isMe ? 'text-black/60' : 'text-gray-400'} block text-right mt-1 font-mono">${time}</span>
+
+          <!-- Multiple Reactions Badges -->
+          ${(reactionCounts && Object.keys(reactionCounts).length) ? `
+            <div class="flex flex-wrap gap-1 mt-1.5 -mb-0.5 pt-1.5 border-t ${isMe ? 'border-black/10' : 'border-white/[0.08]'}">
+              ${Object.entries(reactionCounts).map(([emo, count]) => {
+                const reactedByMe = myReactions.includes(emo);
+                return `
+                  <button onclick="toggleChatMessageReaction('${escapeHtml(convId)}', '${escapeHtml(msgId)}', '${emo}')"
+                    title="${reactedByMe ? 'Bấm để gỡ cảm xúc của bạn' : 'Bấm để thả cảm xúc này'}"
+                    class="text-xs px-2 py-0.5 rounded-full border transition flex items-center gap-1 shadow-sm active:scale-95 ${reactedByMe ? (isMe ? 'bg-black/25 border-black/40 text-black font-bold' : 'bg-amber-500/30 border-amber-400/70 text-amber-200 font-bold') : (isMe ? 'bg-black/10 border-black/15 text-black/80 hover:bg-black/20' : 'bg-obsidian-900 border-white/10 text-gray-300 hover:border-white/30')}">
+                    <span>${emo}</span>
+                    ${count > 1 ? `<span class="text-[9px] font-bold">${count}</span>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+
+        </div>
+
+        <!-- Quick Reaction Trigger Button (Hover / Click) -->
+        <div class="opacity-0 group-hover/msg:opacity-100 transition-opacity flex items-center gap-1 flex-shrink-0 mb-1">
+          <button onclick="toggleChatReactionPicker('${escapeHtml(msgId)}')" 
+                  class="w-6 h-6 rounded-full bg-obsidian-850 hover:bg-obsidian-800 border border-white/10 text-gray-400 hover:text-amber-400 flex items-center justify-center transition shadow-md" 
+                  title="Thả cảm xúc">
+            <i data-lucide="smile-plus" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Quick Reaction Floating Popup Picker -->
+        <div id="reaction-picker-${escapeHtml(msgId)}" 
+             class="hidden absolute ${isMe ? 'right-8' : 'left-8'} -top-8 z-30 bg-obsidian-900/95 backdrop-blur-md border border-white/15 px-2 py-1 rounded-full shadow-2xl flex items-center gap-1.5 text-base animate-in fade-in zoom-in duration-150">
+          ${quickEmojis.map(emo => `
+            <button onclick="pickChatMessageReaction('${escapeHtml(convId)}', '${escapeHtml(msgId)}', '${emo}')" 
+                    class="hover:scale-130 transition px-0.5 active:scale-95 text-base" title="Thả ${emo}">${emo}</button>
+          `).join('')}
+        </div>
+
       </div>
     </div>
   `;
@@ -1968,7 +2054,119 @@ function appendMessageBubble(msg) {
     container.innerHTML = '';
   }
   container.insertAdjacentHTML('beforeend', renderChatMessage(msg));
+  lucide.createIcons();
   scrollChatToBottom(true);
+}
+
+// Thả cảm xúc từ bảng picker
+async function pickChatMessageReaction(convId, msgId, emoji) {
+  closeAllReactionPickers();
+  const cId = convId || (activePeerDetails && activePeerDetails.conversationId);
+  if (!cId || !msgId) {
+    showToast('Không xác định được cuộc trò chuyện để thả cảm xúc', 'error');
+    return;
+  }
+  try {
+    const res = await apiFetch('/api/locket/chat/react', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ conversationId: cId, messageId: msgId, emoji })
+    });
+    if (res && res.success) {
+      showToast(`Đã thả ${emoji} vào tin nhắn!`, 'success');
+      refreshCurrentChat();
+    } else {
+      showToast(res ? res.msg : 'Không thể thả cảm xúc', 'error');
+    }
+  } catch (e) {
+    showToast('Lỗi thả cảm xúc: ' + e.message, 'error');
+  }
+}
+
+// Bấm vào badge reaction để thả tiếp hoặc gỡ
+async function toggleChatMessageReaction(convId, msgId, emoji) {
+  const cId = convId || (activePeerDetails && activePeerDetails.conversationId);
+  if (!cId || !msgId) return;
+
+  try {
+    const res = await apiFetch('/api/locket/chat/react', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ conversationId: cId, messageId: msgId, emoji })
+    });
+    if (res && res.success) {
+      refreshCurrentChat();
+    }
+  } catch (e) {
+    console.error('Lỗi khi chuyển đổi cảm xúc tin nhắn:', e);
+  }
+}
+
+function toggleChatReactionPicker(msgId) {
+  const el = document.getElementById(`reaction-picker-${msgId}`);
+  if (!el) return;
+  const isHidden = el.classList.contains('hidden');
+  closeAllReactionPickers();
+  if (isHidden) {
+    el.classList.remove('hidden');
+  }
+}
+
+function closeAllReactionPickers() {
+  document.querySelectorAll('[id^="reaction-picker-"]').forEach(el => el.classList.add('hidden'));
+}
+
+// Đóng picker khi click ra ngoài
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[id^="reaction-picker-"]') && !e.target.closest('button[onclick^="toggleChatReactionPicker"]')) {
+    closeAllReactionPickers();
+  }
+});
+
+// Xem ảnh khoảnh khắc được trích dẫn/reply
+function openRepliedMomentImage(imageUrl, momentId) {
+  if (momentId) {
+    const found = friendMomentsState?.moments?.find(x => x.id === momentId || x.canonical_uid === momentId || x.moment_uid === momentId);
+    if (found) {
+      openMomentDetailLightbox(found.id || found.canonical_uid);
+      return;
+    }
+  }
+
+  if (!imageUrl) return;
+  const modal = document.getElementById('modal-moment-detail');
+  if (!modal) {
+    window.open(imageUrl, '_blank');
+    return;
+  }
+
+  currentDetailMoment = { id: momentId || '', image_url: imageUrl, thumbnail_url: imageUrl };
+  const imgEl = document.getElementById('mdetail-image');
+  const vidEl = document.getElementById('mdetail-video');
+  const pillEl = document.getElementById('mdetail-pill');
+  const avatarEl = document.getElementById('mdetail-avatar');
+  const authorEl = document.getElementById('mdetail-author');
+  const userEl = document.getElementById('mdetail-username');
+  const timeEl = document.getElementById('mdetail-time');
+  const capEl = document.getElementById('mdetail-caption');
+  const typeEl = document.getElementById('mdetail-type');
+
+  if (vidEl) { vidEl.pause(); vidEl.classList.add('hidden'); }
+  if (imgEl) {
+    imgEl.src = imageUrl;
+    imgEl.classList.remove('hidden');
+  }
+  if (pillEl) pillEl.classList.add('hidden');
+  if (avatarEl) avatarEl.src = activePeerDetails?.peerAvatar || DEFAULT_AVATAR;
+  if (authorEl) authorEl.textContent = activePeerDetails?.peerName || 'Khoảnh khắc Locket';
+  if (userEl) userEl.textContent = activePeerDetails?.peerUsername ? `@${activePeerDetails.peerUsername}` : '';
+  if (timeEl) timeEl.textContent = 'Khoảnh khắc được trích dẫn';
+  if (capEl) capEl.textContent = 'Hình ảnh được trích dẫn từ cuộc trò chuyện Locket.';
+  if (typeEl) typeEl.textContent = 'Ảnh Locket (WebP)';
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  lucide.createIcons();
 }
 
 async function sendChatMessage() {
@@ -2612,7 +2810,26 @@ function openMomentDetailLightbox(momentId) {
     btnViews.onclick = () => viewMomentViews(m.id || m.canonical_uid);
   }
 
+  const myLocketUid = (activeLocketAccount && (activeLocketAccount.locket_uid || activeLocketAccount.id)) || '';
+  const isMe = Boolean(myLocketUid && (m.user === myLocketUid || m.user_uid === myLocketUid || m.author_uid === myLocketUid));
+  const btnDelete = document.getElementById('btn-mdetail-delete');
+  if (btnDelete) {
+    if (isMe) {
+      btnDelete.classList.remove('hidden');
+      btnDelete.onclick = () => deleteMyMoment(m.id || m.canonical_uid || m.moment_uid);
+    } else {
+      btnDelete.classList.add('hidden');
+    }
+  }
+
   lucide.createIcons();
+}
+
+async function reactToCurrentDetailMoment(emoji) {
+  if (!currentDetailMoment) return;
+  const mid = currentDetailMoment.id || currentDetailMoment.canonical_uid || currentDetailMoment.moment_uid;
+  if (!mid) return;
+  await sendMomentReaction(mid, emoji);
 }
 
 function closeMomentDetailModal() {

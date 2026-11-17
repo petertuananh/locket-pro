@@ -1,0 +1,13 @@
+# Robots.txt for Locket Pro - Trải nghiệm Locket Camera trên Web
+# Công ty TNHH Giải Pháp Số Softlab
+User-agent: *
+Allow: /
+Allow: /app
+Allow: /landing.html
+Allow: /images/
+Allow: /manifest.json
+
+# Disallow internal API calls
+Disallow: /api/
+
+Sitemap: https://locket.tuananh.dev/sitemap.xml

@@ -573,6 +573,11 @@ router.post('/:momentUid/react', requireAuth, async (req, res) => {
     const { reaction = '❤️' } = req.body;
 
     const result = await client.moments.react(momentUid, reaction);
+    if (result && (result.errors || result.error)) {
+      const errMsg = Array.isArray(result.errors) ? result.errors.join(', ') : (result.error || result.errors);
+      return res.status(400).json({ code: 400, success: false, msg: errMsg });
+    }
+
     res.json({
       code: 200,
       success: true,
@@ -629,18 +634,35 @@ router.post('/:momentUid/view', requireAuth, async (req, res) => {
 // 12. Xóa khoảnh khắc
 router.delete('/:momentUid', requireAuth, async (req, res) => {
   try {
-    const { client } = await locketManager.getActiveClientForUser(req.user.id);
+    const { client, account } = await locketManager.getActiveClientForUser(req.user.id);
     const { momentUid } = req.params;
-    await client.moments.delete(momentUid);
+    const ownerUid = (client.session && client.session.uid) || (account && account.locket_uid);
+
+    if (!ownerUid) {
+      return res.status(400).json({
+        code: 400,
+        success: false,
+        msg: 'Không tìm thấy UID tài khoản Locket để thực hiện xóa khoảnh khắc.'
+      });
+    }
+
+    // Locket API deleteMomentV2 endpoint requires delete_globally, moment_uid, and owner_uid
+    const result = await client.postApi('deleteMomentV2', {
+      delete_globally: true,
+      moment_uid: momentUid,
+      owner_uid: ownerUid
+    });
 
     res.json({
       code: 200,
       success: true,
+      data: result,
       msg: 'Đã xóa khoảnh khắc thành công.'
     });
   } catch (err) {
+    console.error('Lỗi khi xóa khoảnh khắc:', err);
     const code = err.statusCode || 400;
-    res.status(code).json({ code, success: false, msg: err.message });
+    res.status(code).json({ code, success: false, msg: err.message || 'Xóa khoảnh khắc thất bại.' });
   }
 });
 

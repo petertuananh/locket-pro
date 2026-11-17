@@ -42,28 +42,136 @@ router.get('/conversations', requireAuth, async (req, res) => {
   }
 });
 
-// 2. Lấy tin nhắn trong cuộc trò chuyện
+// Helper: Lấy toàn bộ tin nhắn từ Firestore với cơ chế phân trang loop theo nextPageToken (lên đến 500 tin nhắn)
+async function fetchFullConversationMessages(client, cid, peerUid) {
+  const token = await client.session.getValidToken();
+  const myUid = client.session ? client.session.uid : null;
+  if (!token || !cid) return [];
+
+  let pageToken = null;
+  const messages = [];
+  const maxMessages = 500;
+
+  do {
+    const url = `https://firestore.googleapis.com/v1/projects/locket-4252a/databases/(default)/documents/conversations/${cid}/messages?pageSize=100` + (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
+    const res = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+
+    if (!res.ok) {
+      console.warn(`Firestore messages fetch failed with status ${res.status}`);
+      break;
+    }
+
+    const data = await res.json();
+    for (const doc of (data.documents || [])) {
+      const f = doc.fields || {};
+      const docId = doc.name.split('/').pop();
+      const sender = (f.sender && f.sender.stringValue) || '';
+      const body = (f.body && f.body.stringValue) || '';
+      const createdAt = (f.created_at && f.created_at.timestampValue) || '';
+      const clientToken = (f.client_token && f.client_token.stringValue) || null;
+      const replyMoment = (f.reply_moment && f.reply_moment.stringValue) || null;
+      const thumbnailUrl = (f.thumbnail_url && f.thumbnail_url.stringValue) || null;
+
+      const reactionsList = [];
+      if (f.reactions && f.reactions.arrayValue && f.reactions.arrayValue.values) {
+        for (const r of f.reactions.arrayValue.values) {
+          const rf = (r.mapValue && r.mapValue.fields) || {};
+          const rSender = (rf.sender && rf.sender.stringValue) || null;
+          const rEmoji = (rf.emoji && rf.emoji.stringValue) || null;
+          const rCreatedAt = (rf.created_at && rf.created_at.timestampValue) || null;
+          if (rEmoji) {
+            reactionsList.push({
+              sender: rSender,
+              emoji: rEmoji,
+              created_at: rCreatedAt,
+              is_me: Boolean(myUid && rSender === myUid)
+            });
+          }
+        }
+      }
+
+      // Nhóm cảm xúc theo emoji kèm số lượt
+      const reactionCounts = {};
+      for (const r of reactionsList) {
+        reactionCounts[r.emoji] = (reactionCounts[r.emoji] || 0) + 1;
+      }
+
+      const myReactions = reactionsList.filter(r => r.is_me).map(r => r.emoji);
+      const isMe = Boolean(myUid && sender === myUid);
+
+      messages.push({
+        conversation_id: cid,
+        message_id: docId,
+        client_token: clientToken,
+        sender_uid: sender,
+        receiver_uid: peerUid ? peerUid : (isMe ? null : myUid),
+        is_me: isMe,
+        text: body,
+        reply_moment: replyMoment,
+        thumbnail_url: thumbnailUrl,
+        reactions: reactionsList,
+        reaction_counts: reactionCounts,
+        my_reactions: myReactions,
+        has_reaction: reactionsList.length > 0,
+        reaction: reactionsList.length ? reactionsList[0].emoji : null,
+        timestamp: createdAt
+      });
+    }
+
+    pageToken = data.nextPageToken || null;
+  } while (pageToken && messages.length < maxMessages);
+
+  messages.sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+  return messages;
+}
+
+// 2. Lấy tin nhắn trong cuộc trò chuyện (Hỗ trợ phân trang đầy đủ & chi tiết khoảnh khắc trả lời)
 router.get('/messages/:peerUid', requireAuth, async (req, res) => {
   try {
     const { client } = await locketManager.getActiveClientForUser(req.user.id);
     const { peerUid } = req.params;
-    const conversationId = req.query.conversationId || null;
+    let conversationId = req.query.conversationId || null;
 
-    const messages = await client.chat.getMessages({
-      otherUserId: peerUid,
-      conversationId: conversationId
-    });
+    if (!conversationId && peerUid) {
+      try {
+        const convs = await client.chat.getConversations();
+        const found = (convs || []).find(c => c.peer_uid === peerUid || (c.members && c.members.includes(peerUid)));
+        if (found) conversationId = found.conversation_id;
+      } catch (ce) {
+        console.warn('Lỗi tìm conversation_id:', ce.message);
+      }
+    }
 
-    const myUid = client.session ? client.session.uid : null;
-    const mapped = (messages || []).map(m => ({
-      ...m,
-      is_me: (myUid && m.sender_uid === myUid) || m.is_me || false
-    }));
+    let messages = [];
+    if (conversationId) {
+      try {
+        messages = await fetchFullConversationMessages(client, conversationId, peerUid);
+      } catch (errFe) {
+        console.warn('Lỗi tải full tin nhắn từ Firestore, fallback sang SDK:', errFe.message);
+      }
+    }
+
+    if (!messages || !messages.length) {
+      const sdkMessages = await client.chat.getMessages({
+        otherUserId: peerUid,
+        conversationId: conversationId
+      });
+
+      const myUid = client.session ? client.session.uid : null;
+      messages = (sdkMessages || []).map(m => ({
+        ...m,
+        is_me: (myUid && m.sender_uid === myUid) || m.is_me || false
+      }));
+    }
 
     res.json({
       code: 200,
       success: true,
-      data: mapped
+      data: messages
     });
   } catch (err) {
     const code = err.statusCode || 400;
@@ -103,7 +211,7 @@ router.post('/send', requireAuth, async (req, res) => {
   }
 });
 
-// 4. Thả cảm xúc Emoji vào tin nhắn
+// 4. Thả cảm xúc Emoji vào tin nhắn (Hỗ trợ gọi trực tiếp Locket API để thả nhiều cảm xúc mượt mà)
 router.post('/react', requireAuth, async (req, res) => {
   try {
     const { client } = await locketManager.getActiveClientForUser(req.user.id);
@@ -113,7 +221,12 @@ router.post('/react', requireAuth, async (req, res) => {
       return res.status(400).json({ code: 400, success: false, msg: 'Thiếu conversationId hoặc messageId' });
     }
 
-    const result = await client.chat.sendReaction(conversationId, messageId, emoji);
+    const result = await client.postApi('sendChatMessageReaction', {
+      conversation_id: conversationId,
+      message_id: messageId,
+      emoji: emoji
+    });
+
     res.json({
       code: 200,
       success: true,
@@ -136,7 +249,11 @@ router.delete('/react', requireAuth, async (req, res) => {
       return res.status(400).json({ code: 400, success: false, msg: 'Thiếu conversationId hoặc messageId' });
     }
 
-    const result = await client.chat.removeReaction(conversationId, messageId);
+    const result = await client.postApi('removeChatMessageReaction', {
+      conversation_id: conversationId,
+      message_id: messageId
+    });
+
     res.json({
       code: 200,
       success: true,
