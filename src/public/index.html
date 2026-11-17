@@ -973,25 +973,150 @@
     </div>
   </div>
 
-  <!-- 5. Friend Moments Modal (Xem tất cả khoảnh khắc của một người bạn) -->
-  <div id="modal-friend-moments" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden items-center justify-center p-4">
-    <div class="glass-panel w-full max-w-2xl rounded-3xl p-6 space-y-4 border border-white/10 shadow-2xl max-h-[90vh] flex flex-col">
+  <!-- 5. Friend Moments Modal (Xem khoảnh khắc có phân trang & hiển thị chi tiết) -->
+  <div id="modal-friend-moments" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md hidden items-center justify-center p-3 sm:p-5">
+    <div class="glass-panel w-full max-w-4xl rounded-3xl p-5 sm:p-6 space-y-3.5 border border-white/10 shadow-2xl max-h-[92vh] flex flex-col bg-obsidian-900 animate-in fade-in zoom-in duration-200">
+      
+      <!-- Top Modal Header -->
       <div class="flex items-center justify-between border-b border-white/[0.08] pb-3 flex-shrink-0">
-        <div class="flex items-center gap-3">
-          <img id="friend-moments-avatar" src="/images/locket.webp" class="w-9 h-9 rounded-full object-cover border border-amber-400/40">
-          <div>
-            <h3 id="friend-moments-name" class="text-sm font-bold text-white leading-tight">Khoảnh khắc bạn bè</h3>
-            <p id="friend-moments-count" class="text-[11px] text-amber-400 font-mono leading-tight">0 khoảnh khắc</p>
+        <div class="flex items-center gap-3 min-w-0">
+          <img id="friend-moments-avatar" src="/images/locket.webp" class="w-10 h-10 rounded-full object-cover border border-amber-400/50 shadow-md shrink-0">
+          <div class="min-w-0">
+            <h3 id="friend-moments-name" class="text-sm font-bold text-white leading-tight truncate">Khoảnh khắc bạn bè</h3>
+            <p id="friend-moments-count" class="text-[11px] text-amber-400 font-mono leading-tight truncate">0 khoảnh khắc đã chia sẻ</p>
           </div>
         </div>
-        <button onclick="closeFriendMomentsModal()" class="text-gray-400 hover:text-white p-1 rounded-lg">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+
+        <div class="flex items-center gap-2">
+          <!-- View Mode Switcher -->
+          <div class="flex items-center bg-black/40 p-1 rounded-xl border border-white/10">
+            <button id="btn-fm-view-grid" onclick="setFriendMomentsViewMode('grid')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-400 bg-white/10 flex items-center gap-1 transition" title="Xem dạng lưới thu nhỏ">
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Lưới</span>
+            </button>
+            <button id="btn-fm-view-cards" onclick="setFriendMomentsViewMode('cards')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-400 hover:text-white flex items-center gap-1 transition" title="Xem dạng thẻ chi tiết">
+              <i data-lucide="rows-3" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Thẻ</span>
+            </button>
+          </div>
+
+          <button onclick="closeFriendMomentsModal()" class="text-gray-400 hover:text-white p-2 rounded-xl hover:bg-white/5 transition" title="Đóng">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
       </div>
 
-      <div id="friend-moments-content" class="grid grid-cols-1 sm:grid-cols-2 gap-4 overflow-y-auto pr-1 flex-1">
-        <!-- Injected dynamically -->
+      <!-- Filter Controls Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs py-1 flex-shrink-0">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button onclick="setFriendMomentsFilter('all')" class="fm-filter-pill px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition whitespace-nowrap" data-filter="all">Tất cả</button>
+          <button onclick="setFriendMomentsFilter('video')" class="fm-filter-pill px-3 py-1 rounded-full text-[11px] font-semibold bg-obsidian-850 text-gray-400 border border-white/10 hover:text-white transition whitespace-nowrap" data-filter="video">Video 🎥</button>
+          <button onclick="setFriendMomentsFilter('photo')" class="fm-filter-pill px-3 py-1 rounded-full text-[11px] font-semibold bg-obsidian-850 text-gray-400 border border-white/10 hover:text-white transition whitespace-nowrap" data-filter="photo">Ảnh 📷</button>
+          <button onclick="setFriendMomentsFilter('music')" class="fm-filter-pill px-3 py-1 rounded-full text-[11px] font-semibold bg-obsidian-850 text-gray-400 border border-white/10 hover:text-white transition whitespace-nowrap" data-filter="music">Có nhạc / Pill 🎵</button>
+        </div>
+        <div class="text-[11px] text-gray-500 font-mono">
+          <span id="fm-status-loaded">Đang tải...</span>
+        </div>
       </div>
+
+      <!-- Main Moments Viewport -->
+      <div id="friend-moments-scroll-container" class="overflow-y-auto pr-1 flex-1 min-h-[300px]">
+        <div id="friend-moments-content" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          <!-- Injected dynamically based on viewMode & filter -->
+        </div>
+      </div>
+
+      <!-- Modal Footer / Pagination Bar -->
+      <div id="friend-moments-footer" class="border-t border-white/[0.08] pt-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 flex-shrink-0">
+        <span id="friend-moments-footer-info" class="text-xs text-gray-400 font-mono">Đang xem trang 1</span>
+        <div class="flex items-center gap-2">
+          <button id="btn-fm-load-more" onclick="loadMoreFriendMoments()" class="btn-locket px-5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow-lg transition active:scale-95">
+            <i data-lucide="chevron-down" class="w-4 h-4"></i>
+            <span>Tải thêm khoảnh khắc</span>
+          </button>
+          <button onclick="closeFriendMomentsModal()" class="px-4 py-2 rounded-xl bg-obsidian-850 hover:bg-obsidian-800 border border-white/10 text-xs font-semibold text-gray-300 hover:text-white transition">
+            Đóng
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 5B. Modal: Moment Detail Inspector (Xem chi tiết 1:1, phóng to & tải gốc) -->
+  <div id="modal-moment-detail" class="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl hidden items-center justify-center p-3 sm:p-5">
+    <div class="glass-panel w-full max-w-3xl rounded-3xl overflow-hidden border border-white/10 shadow-2xl flex flex-col md:flex-row max-h-[92vh] bg-obsidian-950 animate-in fade-in zoom-in duration-200">
+      
+      <!-- Media Viewport (Left / Center) -->
+      <div class="relative flex-1 bg-black aspect-square md:aspect-auto flex items-center justify-center overflow-hidden min-h-[320px]">
+        <img id="mdetail-image" src="" alt="Moment" class="w-full h-full object-contain hidden">
+        <video id="mdetail-video" src="" controls playsinline class="w-full h-full object-contain hidden"></video>
+        
+        <!-- Floating Pill on media -->
+        <div id="mdetail-pill" class="absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full text-xs font-bold shadow-2xl flex items-center gap-2 whitespace-nowrap backdrop-blur-md border border-white/20 max-w-[90%] truncate pointer-events-none hidden">
+          <span id="mdetail-pill-icon"></span>
+          <span id="mdetail-pill-text" class="truncate"></span>
+        </div>
+      </div>
+
+      <!-- Details Sidebar (Right) -->
+      <div class="w-full md:w-80 p-5 flex flex-col justify-between border-t md:border-t-0 md:border-l border-white/[0.08] bg-obsidian-900 space-y-4 overflow-y-auto">
+        <div class="space-y-4">
+          <!-- Author Info & Close -->
+          <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+            <div class="flex items-center gap-3">
+              <img id="mdetail-avatar" src="/images/locket.webp" class="w-10 h-10 rounded-full object-cover border border-amber-400/40">
+              <div>
+                <h4 id="mdetail-author" class="text-xs font-bold text-white leading-tight">Bạn bè Locket</h4>
+                <p id="mdetail-username" class="text-[10px] text-gray-400 font-mono leading-tight">@username</p>
+              </div>
+            </div>
+            <button onclick="closeMomentDetailModal()" class="text-gray-400 hover:text-white p-1 rounded-lg">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Exact Timestamp -->
+          <div class="space-y-1">
+            <span class="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-1.5">
+              <i data-lucide="clock" class="w-3 h-3 text-amber-400"></i>
+              <span>Thời gian đăng:</span>
+            </span>
+            <p id="mdetail-time" class="text-xs text-gray-200 font-mono">10:30:00 - 17/11/2026</p>
+          </div>
+
+          <!-- Caption Text -->
+          <div class="space-y-1">
+            <span class="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-1.5">
+              <i data-lucide="message-square" class="w-3 h-3 text-amber-400"></i>
+              <span>Chú thích / Caption:</span>
+            </span>
+            <p id="mdetail-caption" class="text-xs text-white font-medium bg-black/40 p-2.5 rounded-xl border border-white/5 whitespace-pre-wrap">Không có chú thích</p>
+          </div>
+
+          <!-- Media Info -->
+          <div class="space-y-1">
+            <span class="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-1.5">
+              <i data-lucide="film" class="w-3 h-3 text-amber-400"></i>
+              <span>Định dạng Media:</span>
+            </span>
+            <p id="mdetail-type" class="text-xs text-amber-300 font-mono">Ảnh chất lượng cao (WebP)</p>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="space-y-2 pt-2 border-t border-white/[0.08]">
+          <button id="btn-mdetail-download" onclick="downloadCurrentMomentMedia()" class="btn-locket w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Tải ảnh / video gốc</span>
+          </button>
+          <button id="btn-mdetail-views" onclick="" class="w-full py-2 rounded-xl bg-obsidian-850 hover:bg-obsidian-800 border border-white/10 text-xs font-semibold text-gray-300 hover:text-white flex items-center justify-center gap-2 transition">
+            <i data-lucide="eye" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>Xem lượt xem & cảm xúc</span>
+          </button>
+        </div>
+      </div>
+
     </div>
   </div>
 

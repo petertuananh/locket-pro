@@ -49,9 +49,12 @@ function parseFirestoreValue(v) {
 }
 
 async function fetchFeedMoments(client, options = {}) {
-  const { filteredByUserId = null, limit = 50 } = options;
+  const { filteredByUserId = null, limit = 50, page = 1, offset = null } = options;
   const uid = client.session.uid;
   const idToken = await client.session.getValidToken();
+
+  const reqLimit = Math.min(Math.max(limit, 1), 50);
+  const reqOffset = offset !== null ? Math.max(offset, 0) : Math.max((page - 1) * reqLimit, 0);
 
   // 1. Lấy danh sách bạn bè để map thông tin (tên, avatar, username)
   let friends = [];
@@ -81,7 +84,8 @@ async function fetchFeedMoments(client, options = {}) {
       { field: { fieldPath: 'date' }, direction: 'DESCENDING' },
       { field: { fieldPath: '__name__' }, direction: 'DESCENDING' }
     ],
-    limit: Math.min(Math.max(limit, 1), 100)
+    limit: reqLimit + 1, // Lấy dư 1 phần tử để kiểm tra hasMore
+    offset: reqOffset
   };
 
   if (filteredByUserId) {
@@ -107,13 +111,16 @@ async function fetchFeedMoments(client, options = {}) {
 
   if (!response.ok) {
     console.error('Firestore runQuery error:', response.status);
-    return await client.moments.getLatest();
+    const fallback = await client.moments.getLatest();
+    return fallback || [];
   }
 
   const rows = await response.json();
-  const documents = (rows || []).flatMap(r => r.document ? [r.document] : []);
+  const rawDocs = (rows || []).flatMap(r => r.document ? [r.document] : []);
+  const hasMore = rawDocs.length > reqLimit;
+  const documents = hasMore ? rawDocs.slice(0, reqLimit) : rawDocs;
 
-  return documents.map(doc => {
+  const resultList = documents.map(doc => {
     const fields = doc.fields || {};
     const momentUid = fields.canonical_uid?.stringValue || fields.moment_uid?.stringValue || doc.name?.split('/').pop();
     const authorUid = fields.user?.stringValue || uid;
@@ -180,6 +187,16 @@ async function fetchFeedMoments(client, options = {}) {
       suggested_reactions: suggestedReactions
     };
   });
+
+  resultList.pagination = {
+    page: page,
+    limit: reqLimit,
+    offset: reqOffset,
+    hasMore: hasMore,
+    count: resultList.length
+  };
+
+  return resultList;
 }
 
 // 2. Lấy Feed mới nhất từ Bạn bè
@@ -318,18 +335,25 @@ router.get('/rollcall', requireAuth, async (req, res) => {
   }
 });
 
-// 5. Lấy khoảnh khắc của một người bạn cụ thể
+// 5. Lấy khoảnh khắc của một người bạn cụ thể (hỗ trợ phân trang)
 router.get('/user/:userUid', requireAuth, async (req, res) => {
   try {
     const { client } = await locketManager.getActiveClientForUser(req.user.id);
     const { userUid } = req.params;
-    const limit = parseInt(req.query.limit, 10) || 50;
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = parseInt(req.query.limit, 10) || 12;
 
-    const moments = await fetchFeedMoments(client, { filteredByUserId: userUid, limit });
+    const moments = await fetchFeedMoments(client, { filteredByUserId: userUid, limit, page });
     res.json({
       code: 200,
       success: true,
-      data: moments || []
+      data: moments || [],
+      pagination: (moments && moments.pagination) || {
+        page,
+        limit,
+        hasMore: false,
+        count: (moments || []).length
+      }
     });
   } catch (err) {
     const code = err.statusCode || 400;

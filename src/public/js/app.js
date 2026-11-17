@@ -2267,45 +2267,347 @@ function removeSpotifyTrack() {
 }
 
 // ================= VIEW FRIEND MOMENTS MODAL =================
-async function viewFriendMoments(friendUid) {
+// ================= FRIEND MOMENTS WITH PAGINATION & DETAILED VIEW =================
+let friendMomentsState = {
+  friendUid: null,
+  friendName: '',
+  friendAvatar: '',
+  friendUsername: '',
+  page: 1,
+  limit: 12,
+  hasMore: false,
+  viewMode: 'grid', // 'grid' | 'cards'
+  activeFilter: 'all', // 'all' | 'video' | 'photo' | 'music'
+  moments: [],
+  isLoading: false
+};
+
+let currentDetailMoment = null;
+
+async function viewFriendMoments(friendUid, reset = true) {
+  if (!friendUid) return;
   const modal = document.getElementById('modal-friend-moments');
   const content = document.getElementById('friend-moments-content');
   const title = document.getElementById('friend-moments-name');
   const countEl = document.getElementById('friend-moments-count');
   const avatar = document.getElementById('friend-moments-avatar');
+  const footerInfo = document.getElementById('friend-moments-footer-info');
+  const btnLoadMore = document.getElementById('btn-fm-load-more');
+  const statusLoaded = document.getElementById('fm-status-loaded');
 
   if (modal) {
     modal.classList.remove('hidden');
     modal.classList.add('flex');
   }
 
-  content.innerHTML = `
-    <div class="col-span-full py-16 text-center text-gray-500 flex flex-col items-center justify-center gap-3">
-      <div class="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-      <p class="text-xs">Đang tải toàn bộ khoảnh khắc của bạn bè...</p>
-    </div>
-  `;
+  if (reset) {
+    friendMomentsState.friendUid = friendUid;
+    friendMomentsState.page = 1;
+    friendMomentsState.moments = [];
+    friendMomentsState.hasMore = false;
+    friendMomentsState.activeFilter = 'all';
 
-  const res = await apiFetch(`/api/locket/moments/user/${friendUid}`);
-  if (!res || !res.success || !res.data || !res.data.length) {
     content.innerHTML = `
-      <div class="col-span-full py-16 text-center text-gray-500 space-y-2">
-        <i data-lucide="image-off" class="w-10 h-10 mx-auto text-gray-600"></i>
-        <p class="text-xs font-semibold">Người bạn này chưa chia sẻ khoảnh khắc nào với bạn.</p>
+      <div class="col-span-full py-16 text-center text-gray-500 flex flex-col items-center justify-center gap-3">
+        <div class="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+        <p class="text-xs">Đang tải khoảnh khắc...</p>
+      </div>
+    `;
+    if (btnLoadMore) btnLoadMore.classList.add('hidden');
+  } else {
+    if (btnLoadMore) {
+      btnLoadMore.disabled = true;
+      btnLoadMore.innerHTML = `<div class="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin"></div><span>Đang tải thêm...</span>`;
+    }
+  }
+
+  friendMomentsState.isLoading = true;
+
+  try {
+    const res = await apiFetch(`/api/locket/moments/user/${friendUid}?page=${friendMomentsState.page}&limit=${friendMomentsState.limit}`);
+    
+    if (!res || !res.success || !res.data) {
+      throw new Error((res && res.msg) || 'Không thể tải khoảnh khắc');
+    }
+
+    const fetchedMoments = res.data || [];
+    const pagination = res.pagination || { hasMore: false, page: friendMomentsState.page, limit: friendMomentsState.limit };
+
+    friendMomentsState.hasMore = Boolean(pagination.hasMore);
+
+    if (reset) {
+      friendMomentsState.moments = fetchedMoments;
+    } else {
+      // Append non-duplicate moments
+      const existingIds = new Set(friendMomentsState.moments.map(m => m.id || m.canonical_uid));
+      for (const m of fetchedMoments) {
+        const mid = m.id || m.canonical_uid;
+        if (!existingIds.has(mid)) {
+          friendMomentsState.moments.push(m);
+          existingIds.add(mid);
+        }
+      }
+    }
+
+    if (friendMomentsState.moments.length === 0) {
+      content.innerHTML = `
+        <div class="col-span-full py-16 text-center text-gray-500 space-y-2">
+          <i data-lucide="image-off" class="w-10 h-10 mx-auto text-gray-600"></i>
+          <p class="text-xs font-semibold">Người bạn này chưa chia sẻ khoảnh khắc nào với bạn.</p>
+        </div>
+      `;
+      if (btnLoadMore) btnLoadMore.classList.add('hidden');
+      if (statusLoaded) statusLoaded.textContent = '0 khoảnh khắc';
+      lucide.createIcons();
+      return;
+    }
+
+    const first = friendMomentsState.moments[0];
+    friendMomentsState.friendName = first.author_name || 'Khoảnh khắc bạn bè';
+    friendMomentsState.friendAvatar = first.profile_picture_url || DEFAULT_AVATAR;
+    friendMomentsState.friendUsername = first.username || '';
+
+    if (title) title.textContent = friendMomentsState.friendName;
+    if (avatar) avatar.src = friendMomentsState.friendAvatar;
+    if (countEl) countEl.textContent = `@${friendMomentsState.friendUsername || 'user'} • ${friendMomentsState.moments.length} khoảnh khắc đã tải`;
+
+    if (statusLoaded) {
+      statusLoaded.textContent = `Đã nạp ${friendMomentsState.moments.length} mục`;
+    }
+
+    if (footerInfo) {
+      footerInfo.textContent = `Trang ${friendMomentsState.page} • Hiển thị ${friendMomentsState.moments.length} khoảnh khắc${friendMomentsState.hasMore ? ' (Còn tiếp)' : ' (Đã hết)'}`;
+    }
+
+    if (btnLoadMore) {
+      btnLoadMore.disabled = false;
+      btnLoadMore.innerHTML = `<i data-lucide="chevron-down" class="w-4 h-4"></i><span>Tải thêm khoảnh khắc</span>`;
+      if (friendMomentsState.hasMore) {
+        btnLoadMore.classList.remove('hidden');
+      } else {
+        btnLoadMore.classList.add('hidden');
+      }
+    }
+
+    renderFriendMomentsContent();
+
+  } catch (err) {
+    console.error('Lỗi nạp moments bạn bè:', err);
+    showToast(err.message || 'Không thể tải khoảnh khắc bạn bè', 'error');
+    if (reset) {
+      content.innerHTML = `<div class="col-span-full py-12 text-center text-rose-400 text-xs">${escapeHtml(err.message)}</div>`;
+    }
+  } finally {
+    friendMomentsState.isLoading = false;
+  }
+}
+
+function renderFriendMomentsContent() {
+  const content = document.getElementById('friend-moments-content');
+  if (!content) return;
+
+  let filtered = friendMomentsState.moments;
+  if (friendMomentsState.activeFilter === 'video') {
+    filtered = filtered.filter(m => Boolean(m.video_url));
+  } else if (friendMomentsState.activeFilter === 'photo') {
+    filtered = filtered.filter(m => !m.video_url);
+  } else if (friendMomentsState.activeFilter === 'music') {
+    filtered = filtered.filter(m => Boolean(m.pill_info?.text || m.caption?.includes('🎵')));
+  }
+
+  if (filtered.length === 0) {
+    content.innerHTML = `
+      <div class="col-span-full py-12 text-center text-gray-500 text-xs">
+        Không có khoảnh khắc nào phù hợp với bộ lọc này.
       </div>
     `;
     lucide.createIcons();
     return;
   }
 
-  const moments = res.data;
-  const first = moments[0];
-  if (title) title.textContent = first.author_name || 'Khoảnh khắc bạn bè';
-  if (countEl) countEl.textContent = `${moments.length} khoảnh khắc đã chia sẻ`;
-  if (avatar) avatar.src = first.profile_picture_url || DEFAULT_AVATAR;
+  if (friendMomentsState.viewMode === 'grid') {
+    content.className = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3";
+    content.innerHTML = filtered.map(m => {
+      const mid = m.id || m.canonical_uid || m.moment_uid;
+      const isVideo = Boolean(m.video_url);
+      const cap = m.caption || m.pill_info?.text || '';
+      const dateStr = formatExactDateTime(m.date);
+      return `
+        <div onclick="openMomentDetailLightbox('${mid}')" class="group relative aspect-square rounded-2xl overflow-hidden bg-black border border-white/10 hover:border-amber-400/60 cursor-pointer shadow-md transition-all duration-200">
+          <img src="${m.thumbnail_url || m.image_url}" alt="Moment" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+          
+          <!-- Top Badges -->
+          <div class="absolute top-2 inset-x-2 flex items-center justify-between pointer-events-none">
+            ${isVideo ? '<span class="p-1 rounded-lg bg-black/60 text-amber-300 backdrop-blur-md border border-white/10"><i data-lucide="video" class="w-3 h-3"></i></span>' : '<span></span>'}
+            ${m.pill_info?.icon ? `<span class="px-1.5 py-0.5 rounded-lg bg-black/60 text-[10px] text-white backdrop-blur-md border border-white/10">${escapeHtml(m.pill_info.icon)}</span>` : ''}
+          </div>
 
-  content.innerHTML = moments.map(m => renderMomentCard(m)).join('');
+          <!-- Bottom Caption & Date Overlay on Hover -->
+          <div class="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col justify-end">
+            ${cap ? `<p class="text-[11px] font-semibold text-white truncate leading-tight drop-shadow">${escapeHtml(cap)}</p>` : ''}
+            <p class="text-[9px] text-gray-400 font-mono leading-tight">${dateStr}</p>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } else {
+    // Cards Mode: 1 hoặc 2 cột thẻ lớn
+    content.className = "grid grid-cols-1 sm:grid-cols-2 gap-4";
+    content.innerHTML = filtered.map(m => renderMomentCard(m)).join('');
+  }
+
   lucide.createIcons();
+}
+
+function setFriendMomentsViewMode(mode) {
+  friendMomentsState.viewMode = mode;
+  const btnGrid = document.getElementById('btn-fm-view-grid');
+  const btnCards = document.getElementById('btn-fm-view-cards');
+  if (btnGrid && btnCards) {
+    if (mode === 'grid') {
+      btnGrid.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-400 bg-white/10 flex items-center gap-1 transition";
+      btnCards.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-400 hover:text-white flex items-center gap-1 transition";
+    } else {
+      btnCards.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-400 bg-white/10 flex items-center gap-1 transition";
+      btnGrid.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-400 hover:text-white flex items-center gap-1 transition";
+    }
+  }
+  renderFriendMomentsContent();
+}
+
+function setFriendMomentsFilter(filter) {
+  friendMomentsState.activeFilter = filter;
+  document.querySelectorAll('.fm-filter-pill').forEach(btn => {
+    if (btn.dataset.filter === filter) {
+      btn.className = "fm-filter-pill px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition whitespace-nowrap";
+    } else {
+      btn.className = "fm-filter-pill px-3 py-1 rounded-full text-[11px] font-semibold bg-obsidian-850 text-gray-400 border border-white/10 hover:text-white transition whitespace-nowrap";
+    }
+  });
+  renderFriendMomentsContent();
+}
+
+function loadMoreFriendMoments() {
+  if (friendMomentsState.isLoading || !friendMomentsState.hasMore) return;
+  friendMomentsState.page++;
+  viewFriendMoments(friendMomentsState.friendUid, false);
+}
+
+function formatExactDateTime(dateVal) {
+  if (!dateVal) return '';
+  let d;
+  if (typeof dateVal === 'object' && dateVal._seconds) {
+    d = new Date(dateVal._seconds * 1000);
+  } else {
+    d = new Date(dateVal);
+  }
+  if (isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())} - ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+// Lightbox Inspector
+function openMomentDetailLightbox(momentId) {
+  const m = friendMomentsState.moments.find(x => (x.id === momentId || x.canonical_uid === momentId || x.moment_uid === momentId));
+  if (!m) return;
+  currentDetailMoment = m;
+
+  const modal = document.getElementById('modal-moment-detail');
+  if (!modal) return;
+
+  const imgEl = document.getElementById('mdetail-image');
+  const vidEl = document.getElementById('mdetail-video');
+  const pillEl = document.getElementById('mdetail-pill');
+  const pillIcon = document.getElementById('mdetail-pill-icon');
+  const pillText = document.getElementById('mdetail-pill-text');
+  const avatarEl = document.getElementById('mdetail-avatar');
+  const authorEl = document.getElementById('mdetail-author');
+  const userEl = document.getElementById('mdetail-username');
+  const timeEl = document.getElementById('mdetail-time');
+  const capEl = document.getElementById('mdetail-caption');
+  const typeEl = document.getElementById('mdetail-type');
+  const btnViews = document.getElementById('btn-mdetail-views');
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+
+  const isVideo = Boolean(m.video_url);
+  if (isVideo) {
+    imgEl.classList.add('hidden');
+    vidEl.classList.remove('hidden');
+    vidEl.src = m.video_url;
+    vidEl.poster = m.thumbnail_url || '';
+    if (typeEl) typeEl.textContent = 'Video chuẩn HEVC/H.264 (MP4)';
+  } else {
+    vidEl.classList.add('hidden');
+    vidEl.pause();
+    imgEl.classList.remove('hidden');
+    imgEl.src = m.image_url || m.thumbnail_url;
+    if (typeEl) typeEl.textContent = 'Hình ảnh độ nét cao (WebP)';
+  }
+
+  // Pill
+  if (m.pill_info && m.pill_info.text) {
+    pillEl.classList.remove('hidden');
+    let bgStyle = 'background: rgba(0,0,0,0.85);';
+    if (m.pill_info.colors && m.pill_info.colors.length >= 2) {
+      bgStyle = `background: linear-gradient(135deg, ${m.pill_info.colors.join(', ')});`;
+    }
+    pillEl.style = `${bgStyle} color: ${m.pill_info.text_color || '#FFFFFF'};`;
+    pillIcon.textContent = m.pill_info.icon || '';
+    pillText.textContent = m.pill_info.text;
+  } else {
+    pillEl.classList.add('hidden');
+  }
+
+  // Info
+  if (avatarEl) avatarEl.src = m.profile_picture_url || DEFAULT_AVATAR;
+  if (authorEl) authorEl.textContent = m.author_name || 'Bạn bè Locket';
+  if (userEl) userEl.textContent = m.username ? `@${m.username}` : (m.user ? `@${m.user.substring(0, 10)}...` : '');
+  if (timeEl) timeEl.textContent = formatExactDateTime(m.date);
+  if (capEl) capEl.textContent = m.caption || 'Không có chú thích';
+  if (btnViews) {
+    btnViews.onclick = () => viewMomentViews(m.id || m.canonical_uid);
+  }
+
+  lucide.createIcons();
+}
+
+function closeMomentDetailModal() {
+  const modal = document.getElementById('modal-moment-detail');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+  const vidEl = document.getElementById('mdetail-video');
+  if (vidEl) {
+    vidEl.pause();
+    vidEl.src = '';
+  }
+  currentDetailMoment = null;
+}
+
+function downloadCurrentMomentMedia() {
+  if (!currentDetailMoment) return;
+  const url = currentDetailMoment.video_url || currentDetailMoment.image_url || currentDetailMoment.thumbnail_url;
+  if (!url) {
+    showToast('Không tìm thấy link media', 'error');
+    return;
+  }
+  const isVideo = Boolean(currentDetailMoment.video_url);
+  const ext = isVideo ? 'mp4' : 'webp';
+  const author = currentDetailMoment.username || currentDetailMoment.user || 'locket';
+  const filename = `locket_${author}_${Date.now()}.${ext}`;
+
+  // Download trigger
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.target = '_blank';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast('Đang tải file xuống...', 'success');
 }
 
 function closeFriendMomentsModal() {
