@@ -106,6 +106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (activeLocketAccount) {
     await loadFeed();
   }
+  initMobileSwipeGestures();
   lucide.createIcons();
 });
 
@@ -219,6 +220,11 @@ async function loadActiveAccount() {
     if (profile.birthdate) {
       document.getElementById('profile-input-birthdate').value = profile.birthdate;
     }
+
+    const togFullProfile = document.getElementById('privacy-toggle-full-profile');
+    const togInteractions = document.getElementById('privacy-toggle-interactions');
+    if (togFullProfile) togFullProfile.checked = (activeLocketAccount.allow_view_full_profile !== false);
+    if (togInteractions) togInteractions.checked = (activeLocketAccount.allow_view_interactions !== false);
 
     updateLocketTabsVisibility(true);
   } else {
@@ -430,6 +436,82 @@ function switchTab(tabId) {
   lucide.createIcons();
 }
 
+// ================= 3.1 NATIVE MOBILE SWIPE GESTURES =================
+function initMobileSwipeGestures() {
+  const TABS_ORDER = ['feed', 'post', 'friends', 'chat', 'profile'];
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchStartTime = 0;
+  let touchStartTarget = null;
+  let isSwiping = false;
+
+  window.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+    touchStartTime = Date.now();
+    touchStartTarget = touch.target;
+    isSwiping = true;
+  }, { passive: true });
+
+  window.addEventListener('touchend', (e) => {
+    if (!isSwiping || e.changedTouches.length !== 1) {
+      isSwiping = false;
+      return;
+    }
+    isSwiping = false;
+
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - touchStartX;
+    const deltaY = touch.clientY - touchStartY;
+    const deltaTime = Date.now() - touchStartTime;
+
+    // Vuốt ngang nhanh theo chuẩn Native mobile app:
+    // 1. Thời gian vuốt < 450ms
+    // 2. Khoảng cách vuốt ngang tối thiểu > 55px
+    // 3. Trục ngang vượt trội hơn trục dọc: |deltaX| > |deltaY| * 1.5
+    if (deltaTime > 450 || Math.abs(deltaX) < 55 || Math.abs(deltaX) < Math.abs(deltaY) * 1.5) {
+      return;
+    }
+
+    // Không chuyển tab nếu đang mở modal (popup)
+    const isModalOpen = document.querySelector('.fixed.inset-0:not(.hidden)');
+    if (isModalOpen) return;
+
+    // Không chuyển tab nếu bắt đầu thao tác trên input, thanh cuộn ngang, chat, camera
+    const testEl = touchStartTarget || touch.target;
+    if (testEl) {
+      if (testEl.closest('input, textarea, select, [contenteditable]')) return;
+      if (testEl.closest('#presets-categories, #feed-friends-avatars, .overflow-x-auto, #chat-messages-container, #webcam-viewfinder, #webcam-container, .phone-mockup')) {
+        return;
+      }
+    }
+
+    // Nếu chưa có tài khoản locket kích hoạt, giữ ở tab profile
+    if (!activeLocketAccount) return;
+
+    const currentIndex = TABS_ORDER.indexOf(activeTab);
+    if (currentIndex === -1) return;
+
+    if (deltaX < 0) {
+      // Vuốt sang trái (Left swipe) -> Tab tiếp theo (feed -> post -> friends -> chat -> profile)
+      if (currentIndex < TABS_ORDER.length - 1) {
+        const nextTab = TABS_ORDER[currentIndex + 1];
+        try { navigator.vibrate?.(12); } catch (_) {}
+        switchTab(nextTab);
+      }
+    } else {
+      // Vuốt sang phải (Right swipe) -> Tab trước đó (profile -> chat -> friends -> post -> feed)
+      if (currentIndex > 0) {
+        const prevTab = TABS_ORDER[currentIndex - 1];
+        try { navigator.vibrate?.(12); } catch (_) {}
+        switchTab(prevTab);
+      }
+    }
+  }, { passive: true });
+}
+
 // ================= 4. TAB 1: BẢNG TIN (FEED) =================
 function changeFeedFilter(filter) {
   currentFeedFilter = filter;
@@ -575,9 +657,9 @@ function renderMomentCard(moment) {
 
       <!-- Card Actions -->
       <div class="p-3 flex items-center justify-between text-xs text-gray-400 border-b border-white/[0.04]">
-        <button onclick="viewMomentViews('${momentId}')" class="hover:text-amber-300 flex items-center gap-1.5 transition">
+        <button onclick="viewMomentViews('${momentId}', '${moment.user || moment.user_uid || ''}')" class="hover:text-amber-300 flex items-center gap-1.5 transition" title="Xem người xem & người tương tác">
           <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-          <span>Lượt xem</span>
+          <span>Lượt xem & Cảm xúc</span>
         </button>
         ${isMe ? `
           <button onclick="deleteMyMoment('${momentId}')" class="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition font-semibold border border-rose-500/20">
@@ -658,45 +740,159 @@ async function sendMomentReaction(momentUid, emoji) {
   }
 }
 
-async function viewMomentViews(momentUid) {
+let currentMomentInteractions = {
+  momentUid: null,
+  authorUid: null,
+  viewers: [],
+  reactions: [],
+  activeSubTab: 'viewers'
+};
+
+async function viewMomentViews(momentUid, authorUid = '') {
+  if (!momentUid) return;
   const modal = document.getElementById('modal-viewers');
   const content = document.getElementById('modal-viewers-content');
-  content.innerHTML = `<div class="text-center py-6 text-gray-500 text-xs">Đang tải...</div>`;
+  const lblViewers = document.getElementById('label-count-viewers');
+  const lblReactions = document.getElementById('label-count-reactions');
+
+  currentMomentInteractions = {
+    momentUid,
+    authorUid,
+    viewers: [],
+    reactions: [],
+    activeSubTab: 'viewers'
+  };
+
+  if (lblViewers) lblViewers.textContent = 'Người xem (...)';
+  if (lblReactions) lblReactions.textContent = 'Cảm xúc (...)';
+
+  content.innerHTML = `
+    <div class="py-12 text-center text-gray-400 text-xs flex flex-col items-center justify-center gap-2.5">
+      <div class="w-6 h-6 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+      <span>Đang tải thông tin người xem & tương tác...</span>
+    </div>
+  `;
   modal.classList.remove('hidden');
   modal.classList.add('flex');
+  lucide.createIcons();
 
-  const res = await apiFetch(`/api/locket/moments/${momentUid}/views`);
-  if (!res || !res.success || !res.data) {
-    content.innerHTML = `<div class="text-center py-6 text-gray-500 text-xs">Chưa có người xem hoặc không có dữ liệu.</div>`;
+  const url = authorUid 
+    ? `/api/locket/moments/${momentUid}/views?authorUid=${encodeURIComponent(authorUid)}` 
+    : `/api/locket/moments/${momentUid}/views`;
+
+  try {
+    const res = await apiFetch(url);
+    if (!res || !res.success || !res.data) {
+      const errMsg = (res && res.msg) || 'Không thể xem lượt tương tác của bài viết này.';
+      content.innerHTML = `
+        <div class="py-10 text-center text-gray-400 text-xs px-4 space-y-2">
+          <i data-lucide="shield-alert" class="w-8 h-8 mx-auto text-amber-400"></i>
+          <p class="font-semibold text-white">${escapeHtml(errMsg)}</p>
+          <p class="text-[11px] text-gray-500">Tác giả có thể đã ẩn lượt tương tác hoặc bạn không có quyền xem.</p>
+        </div>
+      `;
+      lucide.createIcons();
+      return;
+    }
+
+    currentMomentInteractions.viewers = res.data.moment_views || [];
+    currentMomentInteractions.reactions = res.data.reactions || [];
+
+    if (lblViewers) lblViewers.textContent = `Người xem (${currentMomentInteractions.viewers.length})`;
+    if (lblReactions) lblReactions.textContent = `Cảm xúc (${currentMomentInteractions.reactions.length})`;
+
+    switchViewersModalTab('viewers');
+  } catch (err) {
+    content.innerHTML = `
+      <div class="py-8 text-center text-rose-400 text-xs px-4">
+        Lỗi khi tải thông tin: ${escapeHtml(err.message)}
+      </div>
+    `;
+  }
+}
+
+function switchViewersModalTab(tab) {
+  currentMomentInteractions.activeSubTab = tab;
+  const btnViewers = document.getElementById('tab-btn-modal-viewers');
+  const btnReactions = document.getElementById('tab-btn-modal-reactions');
+
+  if (tab === 'viewers') {
+    if (btnViewers) {
+      btnViewers.className = "flex-1 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-amber-500 text-black shadow-md";
+    }
+    if (btnReactions) {
+      btnReactions.className = "flex-1 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-white";
+    }
+  } else {
+    if (btnReactions) {
+      btnReactions.className = "flex-1 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-amber-500 text-black shadow-md";
+    }
+    if (btnViewers) {
+      btnViewers.className = "flex-1 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-white";
+    }
+  }
+
+  renderViewersModalContent();
+}
+
+function renderViewersModalContent() {
+  const content = document.getElementById('modal-viewers-content');
+  if (!content) return;
+
+  const isViewersTab = (currentMomentInteractions.activeSubTab === 'viewers');
+  const items = isViewersTab ? currentMomentInteractions.viewers : currentMomentInteractions.reactions;
+
+  if (!items || !items.length) {
+    content.innerHTML = `
+      <div class="py-10 text-center text-gray-500 text-xs space-y-2">
+        <i data-lucide="${isViewersTab ? 'eye-off' : 'heart-off'}" class="w-8 h-8 mx-auto text-gray-600"></i>
+        <p class="font-semibold text-gray-400">Chưa có ${isViewersTab ? 'người xem' : 'người thả cảm xúc'} nào</p>
+      </div>
+    `;
+    lucide.createIcons();
     return;
   }
 
-  const viewers = res.data.moment_views || [];
-  const reactions = res.data.reactions || [];
-
-  content.innerHTML = `
-    <div class="py-2 text-xs">
-      <p class="font-bold text-amber-400 mb-2">Tổng lượt xem: ${res.data.count || viewers.length}</p>
-      ${viewers.map(v => `
-        <div onclick="openUserProfile('${v.user_uid}')" class="py-1.5 px-2 rounded-xl flex items-center justify-between text-gray-300 hover:text-white hover:bg-white/5 cursor-pointer transition group" title="Nhấn để xem hồ sơ">
-          <span class="font-mono group-hover:text-amber-400">UID: ${v.user_uid}</span>
-          <span class="text-gray-500 text-[10px]">${new Date(v.viewed_at).toLocaleTimeString()}</span>
+  if (isViewersTab) {
+    content.innerHTML = items.map(v => `
+      <div onclick="openUserProfile('${v.user_uid}')" 
+           class="p-2.5 rounded-2xl bg-black/40 hover:bg-white/5 border border-white/5 hover:border-amber-400/50 flex items-center justify-between gap-3 cursor-pointer transition group" 
+           title="Nhấn để xem full hồ sơ Discord">
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="${v.avatar_url || DEFAULT_AVATAR}" class="w-9 h-9 rounded-full object-cover border border-amber-400/40 group-hover:scale-105 transition flex-shrink-0" onerror="this.src=DEFAULT_AVATAR">
+          <div class="min-w-0">
+            <h4 class="text-xs font-bold text-white group-hover:text-amber-400 transition truncate">${escapeHtml(v.display_name)}</h4>
+            <p class="text-[10px] text-gray-400 font-mono truncate">${v.username ? '@' + v.username : 'UID: ' + v.user_uid.substring(0, 8) + '...'}</p>
+          </div>
         </div>
-      `).join('')}
-    </div>
-    <div class="py-2 text-xs">
-      <p class="font-bold text-amber-400 mb-2">Cảm xúc (${reactions.length}):</p>
-      <div class="flex flex-wrap gap-2">
-        ${reactions.map(r => `
-          <span class="px-2 py-1 rounded-lg bg-obsidian-800 border border-white/10 flex items-center gap-1">
-            <span>${r.emoji}</span>
-            <span class="text-[10px] text-gray-400">${r.sender}</span>
-          </span>
-        `).join('')}
+        <div class="text-right flex-shrink-0">
+          <span class="text-[10px] text-gray-400 font-mono block">${formatExactDateTime(v.viewed_at)}</span>
+        </div>
       </div>
-    </div>
-  `;
+    `).join('');
+  } else {
+    content.innerHTML = items.map(r => `
+      <div onclick="openUserProfile('${r.user_uid}')" 
+           class="p-2.5 rounded-2xl bg-black/40 hover:bg-white/5 border border-white/5 hover:border-amber-400/50 flex items-center justify-between gap-3 cursor-pointer transition group" 
+           title="Nhấn để xem full hồ sơ Discord">
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="${r.avatar_url || DEFAULT_AVATAR}" class="w-9 h-9 rounded-full object-cover border border-amber-400/40 group-hover:scale-105 transition flex-shrink-0" onerror="this.src=DEFAULT_AVATAR">
+          <div class="min-w-0">
+            <h4 class="text-xs font-bold text-white group-hover:text-amber-400 transition truncate">${escapeHtml(r.display_name)}</h4>
+            <p class="text-[10px] text-gray-400 font-mono truncate">${r.username ? '@' + r.username : 'UID: ' + r.user_uid.substring(0, 8) + '...'}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <span class="text-xl hover:scale-125 transition drop-shadow">${r.emoji}</span>
+          <span class="text-[10px] text-gray-400 font-mono">${formatExactDateTime(r.created_at)}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  lucide.createIcons();
 }
+
 function closeViewersModal() {
   document.getElementById('modal-viewers').classList.add('hidden');
   document.getElementById('modal-viewers').classList.remove('flex');
@@ -1296,13 +1492,35 @@ function handleRecordingFinished() {
   const liveControls = document.getElementById('webcam-live-controls');
 
   if (previewVideo) {
+    previewVideo.muted = true;
+    previewVideo.defaultMuted = true;
     previewVideo.src = URL.createObjectURL(blob);
     previewVideo.play().catch(() => {});
+    const btnAudio = document.getElementById('btn-toggle-webcam-audio');
+    if (btnAudio) {
+      btnAudio.innerHTML = `<i data-lucide="volume-x" class="w-4 h-4 text-amber-400"></i>`;
+      lucide.createIcons();
+    }
   }
   if (previewOverlay) previewOverlay.classList.remove('hidden');
   if (liveControls) liveControls.classList.add('hidden');
 
   confirmWebcamRecording(false);
+}
+
+function toggleWebcamRecordedAudio() {
+  const vid = document.getElementById('webcam-recorded-video');
+  const btn = document.getElementById('btn-toggle-webcam-audio');
+  if (!vid) return;
+
+  vid.muted = !vid.muted;
+  if (btn) {
+    btn.innerHTML = vid.muted 
+      ? `<i data-lucide="volume-x" class="w-4 h-4 text-amber-400"></i>` 
+      : `<i data-lucide="volume-2" class="w-4 h-4 text-amber-400"></i>`;
+    lucide.createIcons();
+  }
+  showToast(vid.muted ? 'Đã tắt tiếng video xem lại' : 'Đã bật tiếng video xem lại', 'info');
 }
 
 function retakeWebcamRecording() {
@@ -2344,6 +2562,34 @@ async function syncClientData() {
   }
 }
 
+async function updatePrivacySettings() {
+  const togFullProfile = document.getElementById('privacy-toggle-full-profile');
+  const togInteractions = document.getElementById('privacy-toggle-interactions');
+  if (!togFullProfile || !togInteractions) return;
+
+  const allow_view_full_profile = togFullProfile.checked;
+  const allow_view_interactions = togInteractions.checked;
+
+  try {
+    const res = await apiFetch('/api/locket/user/privacy', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ allow_view_full_profile, allow_view_interactions })
+    });
+    if (res && res.success) {
+      showToast('Đã lưu cài đặt quyền riêng tư thành công!', 'success');
+      if (activeLocketAccount) {
+        activeLocketAccount.allow_view_full_profile = allow_view_full_profile;
+        activeLocketAccount.allow_view_interactions = allow_view_interactions;
+      }
+    } else {
+      showToast((res && res.msg) || 'Không thể lưu cài đặt quyền riêng tư', 'error');
+    }
+  } catch (err) {
+    showToast('Lỗi lưu quyền riêng tư: ' + err.message, 'error');
+  }
+}
+
 // ================= SPOTIFY MUSIC SEARCH & ATTACH =================
 function openSpotifyModal() {
   const modal = document.getElementById('modal-spotify');
@@ -2807,7 +3053,7 @@ function openMomentDetailLightbox(momentId) {
   if (timeEl) timeEl.textContent = formatExactDateTime(m.date);
   if (capEl) capEl.textContent = m.caption || 'Không có chú thích';
   if (btnViews) {
-    btnViews.onclick = () => viewMomentViews(m.id || m.canonical_uid);
+    btnViews.onclick = () => viewMomentViews(m.id || m.canonical_uid || m.moment_uid, m.user || m.user_uid || m.author_uid);
   }
 
   const myLocketUid = (activeLocketAccount && (activeLocketAccount.locket_uid || activeLocketAccount.id)) || '';
@@ -3096,29 +3342,44 @@ async function openUserProfile(identifier, pushHistory = true) {
     }
 
     // 7. Friends List
-    if (friendsCountEl) friendsCountEl.textContent = friendsCount || 0;
+    if (profile.privacy_restricted) {
+      if (emailEl) emailEl.textContent = '🔒 Đã ẩn theo cài đặt riêng tư';
+      if (phoneEl) phoneEl.textContent = '🔒 Đã ẩn theo cài đặt riêng tư';
+      if (deviceRow) deviceRow.classList.add('hidden');
+      if (friendsCountEl) friendsCountEl.textContent = 'Đã ẩn';
+      if (friendsListEl) {
+        friendsListEl.innerHTML = `
+          <div class="col-span-full py-8 text-center text-gray-500 text-xs flex flex-col items-center justify-center gap-2">
+            <i data-lucide="shield-alert" class="w-7 h-7 text-amber-400/80"></i>
+            <span class="text-gray-300 font-semibold">Thông tin chi tiết & bạn bè đã được ẩn</span>
+            <span class="text-[11px] text-gray-500">Chủ tài khoản đã tắt quyền xem thông tin cá nhân.</span>
+          </div>
+        `;
+      }
+    } else {
+      if (friendsCountEl) friendsCountEl.textContent = friendsCount || 0;
 
-    if (friendsListEl) {
-      if (friends && friends.length > 0) {
-        friendsListEl.innerHTML = friends.map(f => {
-          const friendName = (f.first_name ? `${f.first_name} ${f.last_name || ''}`.trim() : (f.username || f.uid));
-          const friendSub = f.username ? `@${f.username}` : (f.uid ? `${f.uid.substring(0, 10)}...` : '');
-          const friendAvatar = f.profile_picture_url || DEFAULT_AVATAR;
-          const friendId = f.username || f.uid;
-          return `
-            <div onclick="openUserProfile('${friendId}')" class="p-2 rounded-xl bg-black/40 hover:bg-white/10 border border-white/5 hover:border-amber-400/40 cursor-pointer flex items-center justify-between gap-2.5 transition group" title="Nhấn để xem hồ sơ @${f.username || f.uid}">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <img src="${friendAvatar}" alt="${escapeHtml(friendName)}" class="w-8 h-8 rounded-full object-cover border border-white/10 group-hover:border-amber-400/50 transition shrink-0" onerror="this.src=DEFAULT_AVATAR">
-                <div class="min-w-0">
-                  <p class="text-xs font-semibold text-white group-hover:text-amber-400 truncate transition">${escapeHtml(friendName)}</p>
-                  <p class="text-[10px] text-gray-400 font-mono truncate">${escapeHtml(friendSub)}</p>
+      if (friendsListEl) {
+        if (friends && friends.length > 0) {
+          friendsListEl.innerHTML = friends.map(f => {
+            const friendName = (f.first_name ? `${f.first_name} ${f.last_name || ''}`.trim() : (f.username || f.uid));
+            const friendSub = f.username ? `@${f.username}` : (f.uid ? `${f.uid.substring(0, 10)}...` : '');
+            const friendAvatar = f.profile_picture_url || DEFAULT_AVATAR;
+            const friendId = f.username || f.uid;
+            return `
+              <div onclick="openUserProfile('${friendId}')" class="p-2 rounded-xl bg-black/40 hover:bg-white/10 border border-white/5 hover:border-amber-400/40 cursor-pointer flex items-center justify-between gap-2.5 transition group" title="Nhấn để xem hồ sơ @${f.username || f.uid}">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <img src="${friendAvatar}" alt="${escapeHtml(friendName)}" class="w-8 h-8 rounded-full object-cover border border-white/10 group-hover:border-amber-400/50 transition shrink-0" onerror="this.src=DEFAULT_AVATAR">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-white group-hover:text-amber-400 truncate transition">${escapeHtml(friendName)}</p>
+                    <p class="text-[10px] text-gray-400 font-mono truncate">${escapeHtml(friendSub)}</p>
+                  </div>
                 </div>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-gray-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition shrink-0"></i>
               </div>
-              <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-gray-500 group-hover:text-amber-400 group-hover:translate-x-0.5 transition shrink-0"></i>
-            </div>
-          `;
-        }).join('');
-      } else if (mutualFriends && mutualFriends.length > 0) {
+            `;
+          }).join('');
+        } else if (mutualFriends && mutualFriends.length > 0) {
         friendsListEl.innerHTML = `
           <div class="col-span-full mb-1 text-[11px] text-amber-400 font-bold flex items-center gap-1.5">
             <i data-lucide="sparkles" class="w-3 h-3"></i>
@@ -3151,6 +3412,7 @@ async function openUserProfile(identifier, pushHistory = true) {
         `;
       }
     }
+  }
 
     // 8. Recent Moments
     const momentsCountEl = document.getElementById('uprofile-moments-count');

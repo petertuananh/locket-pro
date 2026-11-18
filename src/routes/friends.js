@@ -591,40 +591,49 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
 
     profile.relationship = isMe ? 'self' : (isFriend ? 'friend' : 'none');
 
-    // 8. Lấy danh sách bạn bè của user này:
+    // 8. Lấy danh sách bạn bè của user này (tuân thủ cài đặt allow_view_full_profile nếu là tài khoản trong hệ thống)
     let userFriends = [];
     let declaredFriendsCount = null;
+    const isPrivacyRestricted = Boolean(!isMe && dbAccount && dbAccount.allow_view_full_profile === false);
 
-    if (dbAccount) {
-      try {
-        const targetClient = await locketManager.getClient(dbAccount);
-        userFriends = await targetClient.friends.getAllFriends();
-        if (dbAccount.locket_uid) userFriendsCache.set(dbAccount.locket_uid, userFriends);
+    profile.privacy_restricted = isPrivacyRestricted;
+    if (isPrivacyRestricted) {
+      profile.email = null;
+      profile.phone_number = null;
+      profile.device_model = null;
+      profile.ios_version = null;
+    } else {
+      if (dbAccount) {
+        try {
+          const targetClient = await locketManager.getClient(dbAccount);
+          userFriends = await targetClient.friends.getAllFriends();
+          if (dbAccount.locket_uid) userFriendsCache.set(dbAccount.locket_uid, userFriends);
+          declaredFriendsCount = userFriends.length;
+        } catch (e) {
+          console.warn('Không thể nạp bạn bè cho targetClient dbAccount:', e.message);
+        }
+      } else if (isMe) {
+        userFriends = myFriends;
+        declaredFriendsCount = myFriends.length;
+      } else if (userFriendsCache.has(profile.uid)) {
+        userFriends = userFriendsCache.get(profile.uid) || [];
         declaredFriendsCount = userFriends.length;
-      } catch (e) {
-        console.warn('Không thể nạp bạn bè cho targetClient dbAccount:', e.message);
+      } else if (baseProfile && baseProfile.celebrity_data && baseProfile.celebrity_data.friend_count) {
+        declaredFriendsCount = baseProfile.celebrity_data.friend_count;
+      } else if (locketProfile && locketProfile.celebrity_data && locketProfile.celebrity_data.friend_count) {
+        declaredFriendsCount = locketProfile.celebrity_data.friend_count;
       }
-    } else if (isMe) {
-      userFriends = myFriends;
-      declaredFriendsCount = myFriends.length;
-    } else if (userFriendsCache.has(profile.uid)) {
-      userFriends = userFriendsCache.get(profile.uid) || [];
-      declaredFriendsCount = userFriends.length;
-    } else if (baseProfile && baseProfile.celebrity_data && baseProfile.celebrity_data.friend_count) {
-      declaredFriendsCount = baseProfile.celebrity_data.friend_count;
-    } else if (locketProfile && locketProfile.celebrity_data && locketProfile.celebrity_data.friend_count) {
-      declaredFriendsCount = locketProfile.celebrity_data.friend_count;
     }
 
     // 9. Tính bạn chung và các tài khoản trong hệ thống đã kết nối với user này
     let mutualFriends = [];
-    if (!isMe && myFriends.length > 0 && userFriends.length > 0) {
+    if (!isPrivacyRestricted && !isMe && myFriends.length > 0 && userFriends.length > 0) {
       const myFriendUids = new Set(myFriends.map(f => f.uid));
       mutualFriends = userFriends.filter(f => myFriendUids.has(f.uid));
     }
 
     // Nếu userFriends rỗng (tài khoản ngoại vi), tìm xem các tài khoản DB nào khác là bạn của user này
-    if (userFriends.length === 0 && !isMe) {
+    if (!isPrivacyRestricted && userFriends.length === 0 && !isMe) {
       const allDbAccounts = await prisma.locketAccount.findMany({ select: { id: true, locket_uid: true, username: true, first_name: true, last_name: true, avatar_url: true } });
       for (const dba of allDbAccounts) {
         let fList = userFriendsCache.get(dba.locket_uid);
@@ -663,9 +672,9 @@ router.get('/profile/:identifier', requireAuth, async (req, res) => {
       success: true,
       data: {
         profile,
-        friends: userFriends || [],
-        friendsCount: declaredFriendsCount !== null ? declaredFriendsCount : (userFriends.length || mutualFriends.length || 0),
-        mutualFriends: mutualFriends || [],
+        friends: isPrivacyRestricted ? [] : (userFriends || []),
+        friendsCount: isPrivacyRestricted ? null : (declaredFriendsCount !== null ? declaredFriendsCount : (userFriends.length || mutualFriends.length || 0)),
+        mutualFriends: isPrivacyRestricted ? [] : (mutualFriends || []),
         recentMoments: recentMoments || []
       }
     });

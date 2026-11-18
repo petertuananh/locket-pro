@@ -135,6 +135,8 @@ router.get('/active', requireAuth, async (req, res) => {
           avatar_url: account.avatar_url,
           device_model: account.device_model,
           ios_version: account.ios_version,
+          allow_view_full_profile: account.allow_view_full_profile !== false,
+          allow_view_interactions: account.allow_view_interactions !== false,
           is_active: true
         },
         locketProfile: profile

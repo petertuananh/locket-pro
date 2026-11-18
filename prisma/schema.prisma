@@ -45,6 +45,10 @@ model LocketAccount {
   device_model       String    @default("iPhone 15 Pro") // iPhone 13 Pro, 14 Pro, 15 Pro Max...
   ios_version        String    @default("17.4.1")
   
+  // Cài đặt quyền riêng tư
+  allow_view_full_profile Boolean   @default(true) // Cho phép người khác xem full thông tin cá nhân
+  allow_view_interactions Boolean   @default(true) // Cho phép người khác xem lượt tương tác & người xem bài đăng
+  
   is_active          Boolean   @default(false) // Đang được chọn làm tài khoản thao tác chính
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt

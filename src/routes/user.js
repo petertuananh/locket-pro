@@ -22,7 +22,9 @@ router.get('/profile', requireAuth, async (req, res) => {
           label: account.label,
           email: account.email,
           device_model: account.device_model,
-          ios_version: account.ios_version
+          ios_version: account.ios_version,
+          allow_view_full_profile: account.allow_view_full_profile !== false,
+          allow_view_interactions: account.allow_view_interactions !== false
         },
         profile
       }
@@ -177,6 +179,40 @@ router.post('/sync', requireAuth, async (req, res) => {
       success: true,
       msg: 'Đã đồng bộ dữ liệu thiết bị và cờ Protobuf thành công!',
       data: result
+    });
+  } catch (err) {
+    const code = err.statusCode || 400;
+    res.status(code).json({ code, success: false, msg: err.message });
+  }
+});
+
+// 7. Cập nhật cài đặt quyền riêng tư
+router.patch('/privacy', requireAuth, async (req, res) => {
+  try {
+    const { account } = await locketManager.getActiveClientForUser(req.user.id);
+    const { allow_view_full_profile, allow_view_interactions } = req.body;
+
+    const dataToUpdate = {};
+    if (typeof allow_view_full_profile === 'boolean') {
+      dataToUpdate.allow_view_full_profile = allow_view_full_profile;
+    }
+    if (typeof allow_view_interactions === 'boolean') {
+      dataToUpdate.allow_view_interactions = allow_view_interactions;
+    }
+
+    const updated = await prisma.locketAccount.update({
+      where: { id: account.id },
+      data: dataToUpdate
+    });
+
+    res.json({
+      code: 200,
+      success: true,
+      msg: 'Đã cập nhật cài đặt quyền riêng tư thành công!',
+      data: {
+        allow_view_full_profile: updated.allow_view_full_profile,
+        allow_view_interactions: updated.allow_view_interactions
+      }
     });
   } catch (err) {
     const code = err.statusCode || 400;

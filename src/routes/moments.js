@@ -547,21 +547,159 @@ router.post('/post', requireAuth, upload.single('file'), async (req, res) => {
   }
 });
 
-// 8. Xem lượt xem & danh sách người xem moment
+// Helper: Làm giàu thông tin profile (tên, avatar, username) cho danh sách UID
+async function enrichUserProfiles(client, uids) {
+  const profileMap = {};
+  if (!uids || !uids.length) return profileMap;
+
+  // 1. Tra cứu trong danh sách bạn bè
+  try {
+    const friends = await client.friends.getAllFriends();
+    for (const f of (friends || [])) {
+      if (uids.includes(f.uid)) {
+        profileMap[f.uid] = {
+          display_name: f.first_name ? `${f.first_name} ${f.last_name || ''}`.trim() : (f.username || 'Bạn bè Locket'),
+          username: f.username || '',
+          avatar_url: f.profile_picture_url || ''
+        };
+      }
+    }
+  } catch (_) {}
+
+  // 2. Tra cứu trong các tài khoản cục bộ hệ thống
+  const missing = uids.filter(uid => !profileMap[uid]);
+  if (missing.length > 0) {
+    try {
+      const dbAccs = await prisma.locketAccount.findMany({
+        where: { locket_uid: { in: missing } },
+        select: { locket_uid: true, first_name: true, last_name: true, username: true, avatar_url: true }
+      });
+      for (const da of dbAccs) {
+        profileMap[da.locket_uid] = {
+          display_name: da.first_name ? `${da.first_name} ${da.last_name || ''}`.trim() : (da.username || 'Tài khoản Locket'),
+          username: da.username || '',
+          avatar_url: da.avatar_url || ''
+        };
+      }
+    } catch (_) {}
+  }
+
+  // 3. Với các UID còn thiếu, tra cứu trực tiếp qua Locket API fetchUserV2
+  const stillMissing = uids.filter(uid => !profileMap[uid]);
+  for (const mUid of stillMissing.slice(0, 10)) {
+    try {
+      const v2 = await client.postApi('fetchUserV2', { user_uid: mUid });
+      if (v2 && v2.data) {
+        profileMap[mUid] = {
+          display_name: v2.data.first_name ? `${v2.data.first_name} ${v2.data.last_name || ''}`.trim() : (v2.data.username || 'Người dùng Locket'),
+          username: v2.data.username || '',
+          avatar_url: v2.data.profile_picture_url || ''
+        };
+      }
+    } catch (_) {}
+  }
+
+  return profileMap;
+}
+
+// 8. Xem lượt xem & danh sách người xem, người tương tác moment
 router.get('/:momentUid/views', requireAuth, async (req, res) => {
   try {
-    const { client } = await locketManager.getActiveClientForUser(req.user.id);
+    const { client, account } = await locketManager.getActiveClientForUser(req.user.id);
     const { momentUid } = req.params;
-    const views = await client.moments.getViews(momentUid);
+    const authorUid = req.query.authorUid || req.query.userUid || null;
+    const myUid = client.session?.uid || account?.locket_uid;
+
+    let viewsData = null;
+    let targetClient = client;
+
+    // Nếu bài đăng là của người khác
+    if (authorUid && authorUid !== myUid) {
+      const authorAccount = await prisma.locketAccount.findFirst({
+        where: { locket_uid: authorUid }
+      });
+
+      if (authorAccount) {
+        if (authorAccount.allow_view_interactions === false) {
+          return res.status(403).json({
+            code: 403,
+            success: false,
+            msg: 'Tác giả đã cài đặt không cho phép người khác xem lượt tương tác & người xem bài đăng.'
+          });
+        }
+        try {
+          targetClient = await locketManager.getClient(authorAccount);
+        } catch (ce) {
+          console.warn('Lỗi lấy client tác giả:', ce.message);
+        }
+      }
+    }
+
+    try {
+      viewsData = await targetClient.moments.getViews(momentUid);
+    } catch (ve) {
+      console.warn('Lỗi getViews:', ve.message);
+    }
+
+    if (!viewsData || (viewsData.errors && viewsData.errors.length)) {
+      if (authorUid && authorUid !== myUid) {
+        return res.status(403).json({
+          code: 403,
+          success: false,
+          msg: 'Không thể xem lượt tương tác của bài viết này do tác giả chưa cấp quyền hoặc không phải tài khoản chính chủ.'
+        });
+      }
+    }
+
+    const rawViewers = (viewsData && (viewsData.moment_views || viewsData.views || viewsData.viewers)) || [];
+    const rawReactions = (viewsData && viewsData.reactions) || [];
+
+    // Thu thập danh sách UIDs cần làm giàu thông tin an toàn
+    const uidsToEnrich = Array.from(new Set([
+      ...rawViewers.map(v => (typeof v === 'string' ? v : (v?.user_uid || v?.user || v?.uid))).filter(Boolean),
+      ...rawReactions.map(r => (typeof r === 'string' ? r : (r?.sender || r?.user || r?.user_uid))).filter(Boolean)
+    ]));
+
+    const profileMap = await enrichUserProfiles(client, uidsToEnrich);
+
+    const enrichedViewers = rawViewers.map(v => {
+      const uid = typeof v === 'string' ? v : (v?.user_uid || v?.user || v?.uid || '');
+      const p = profileMap[uid] || {};
+      return {
+        user_uid: uid,
+        display_name: p.display_name || (uid ? `UID: ${uid.substring(0, 10)}...` : 'Người dùng'),
+        username: p.username || '',
+        avatar_url: p.avatar_url || '',
+        viewed_at: v?.viewed_at || v?.created_at || null
+      };
+    });
+
+    const enrichedReactions = rawReactions.map(r => {
+      const uid = typeof r === 'string' ? r : (r?.sender || r?.user || r?.user_uid || '');
+      const p = profileMap[uid] || {};
+      return {
+        user_uid: uid,
+        display_name: p.display_name || (uid ? `UID: ${uid.substring(0, 10)}...` : 'Người dùng'),
+        username: p.username || '',
+        avatar_url: p.avatar_url || '',
+        emoji: r?.emoji || '❤️',
+        created_at: r?.created_at || null
+      };
+    });
 
     res.json({
       code: 200,
       success: true,
-      data: views
+      data: {
+        count: (viewsData && viewsData.count) || enrichedViewers.length,
+        moment_views: enrichedViewers,
+        reactions: enrichedReactions
+      }
     });
   } catch (err) {
+    console.error('Lỗi khi lấy thông tin lượt xem & tương tác:', err);
     const code = err.statusCode || 400;
-    res.status(code).json({ code, success: false, msg: err.message });
+    res.status(code).json({ code, success: false, msg: err.message || 'Không thể lấy thông tin lượt xem.' });
   }
 });
 
