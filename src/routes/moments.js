@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
+const { randomUUID } = require('crypto');
 const { requireAuth } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 const locketManager = require('../services/locketService');
@@ -583,43 +584,115 @@ router.post('/post', requireAuth, upload.single('file'), async (req, res) => {
 
     // Một số overlay type đặc biệt (review, music, location, weather, poll, color_palette, colors)
     // yêu cầu trường dữ liệu động riêng trên Locket iOS; nếu chỉ gửi caption+gradient đơn giản,
-    // Locket server sẽ xóa sạch overlays: []. Chuyển nhóm này về 'standard' để giữ 100% gradient & icon!
+    // Locket server sẽ xóa sạch overlays: []. Chuyển nhóm này về 'static_content' có màu & icon!
     const UNSUPPORTED_DYNAMIC_TYPES = new Set([
-      'review', 'music', 'location', 'weather', 'poll', 'color_palette', 'colors'
+      'review', 'music', 'location', 'weather', 'poll', 'color_palette', 'colors',
+      'time', 'streak', 'star_sign', 'locket_count'
     ]);
-    const resolvedType = (presetData && presetData.type) || noteType;
-    const isSupportedPreset = Boolean(presetData) && !UNSUPPORTED_DYNAMIC_TYPES.has(resolvedType);
-    const safeNoteType = isSupportedPreset ? noteType : 'standard';
+    const hasColors = Array.isArray(finalColors) && finalColors.length > 0;
+    const hasIcon = Boolean(finalIcon);
+    const resolvedType = presetData && presetData.type ? presetData.type : 'standard';
+    const isNativeTypedPreset = Boolean(presetData) && resolvedType !== 'standard' && !UNSUPPORTED_DYNAMIC_TYPES.has(resolvedType);
 
-    // Đăng bài qua locket.js
-    const postOptions = {
-      caption: finalCaption,
-      noteType: safeNoteType,
-      icon: finalIcon || null,
-      colors: finalColors,
-      textColor: finalTextColor,
-      isPrivate: isPrivate === true || isPrivate === 'true',
-      recipients: parsedRecipients
-    };
+    let targetOverlayId = 'caption:standard';
+    let targetDataType = 'standard';
+    if (isNativeTypedPreset) {
+      targetOverlayId = presetData.overlay_id || `caption:${noteType}`;
+      targetDataType = resolvedType;
+    } else if (hasColors || hasIcon) {
+      // Locket iOS chỉ vẽ gradient & emoji khi type là 'static_content' và KHÔNG dùng overlay_id 'caption:standard'
+      targetOverlayId = 'caption:custom_1000000000000000001';
+      targetDataType = 'static_content';
+    }
 
+    const imgSource = isVideo ? (tempThumbPath || null) : filePath;
+    const thumbSource = imgSource || (isVideo ? await client.moments.extractThumbnail(filePath) : null);
+    const thumbUrl = (typeof thumbSource === 'string' && /^https?:\/\//i.test(thumbSource))
+      ? thumbSource
+      : (thumbSource ? await client.moments.uploadImage(thumbSource) : '');
+
+    let videoUrl = null;
     if (isVideo) {
-      postOptions.video = filePath;
-      if (tempThumbPath) postOptions.image = tempThumbPath;
-    } else {
-      postOptions.image = filePath;
+      videoUrl = (typeof filePath === 'string' && /^https?:\/\//i.test(filePath))
+        ? filePath
+        : await client.moments.uploadVideo(filePath, { autoCompress: true, priority: 'balanced' });
     }
 
-    const result = await client.moments.post(postOptions);
-    if (result && !result.caption && finalCaption) {
-      result.caption = finalCaption;
-    }
-    if (result && !result.pill_info) {
-      result.pill_info = buildPillInfoFromOverlays(result.overlays, finalCaption) || {
-        text: finalCaption,
-        icon: finalIcon || '',
-        text_color: finalTextColor,
-        colors: Array.isArray(finalColors) && finalColors.length ? finalColors : null
+    const overlays = [];
+    if (finalCaption || hasColors || hasIcon) {
+      const overlayData = {
+        text: finalCaption || '',
+        type: targetDataType,
+        text_color: finalTextColor || '#FFFFFFE6',
+        max_lines: {
+          value: targetDataType === 'standard' ? '4' : '1',
+          '@type': 'type.googleapis.com/google.protobuf.Int64Value'
+        },
+        // Chuẩn app Locket iOS: KHÔNG kèm material_blur khi có colors để iOS hiển thị gradient thật thay vì nền mờ xám
+        background: hasColors
+          ? { colors: finalColors }
+          : { material_blur: 'ultra_thin', colors: [] }
       };
+      if (hasIcon) {
+        overlayData.icon = { type: 'emoji', data: finalIcon };
+      }
+      overlays.push({
+        overlay_type: 'caption',
+        overlay_id: targetOverlayId,
+        alt_text: finalCaption || '',
+        data: overlayData
+      });
+    }
+
+    const privateOnly = isPrivate === true || isPrivate === 'true';
+    const momentPayload = {
+      thumbnail_url: thumbUrl,
+      overlays,
+      sent_to_self_only: privateOnly,
+      sent_to_all: !privateOnly && !parsedRecipients,
+      recipients: parsedRecipients || [],
+      md5: `${randomUUID().replace(/-/g, '')}_${Math.floor(Date.now() / 1000)}`
+    };
+    // Chuẩn Locket iOS: khi gửi kèm overlays thì KHÔNG gửi top-level caption để tránh app iOS fallback về pill xám mặc định
+    if (overlays.length === 0 && finalCaption) {
+      momentPayload.caption = finalCaption;
+    }
+    if (videoUrl) {
+      momentPayload.video_url = videoUrl;
+    }
+
+    const apiRes = await client.postApi('postMomentV2', momentPayload);
+    if ((apiRes && apiRes.status !== undefined && apiRes.status !== 200 && apiRes.status !== null) || (apiRes && apiRes.errors)) {
+      const errMsg = (apiRes && (apiRes.errors || apiRes.error)) || `Locket API error ${apiRes && apiRes.status}`;
+      throw new Error(`Post moment failed: ${errMsg}`);
+    }
+
+    const result = (apiRes && apiRes.data) ? apiRes.data : apiRes;
+    if (result && typeof result === 'object') {
+      if (!result.id && result.canonical_uid) result.id = result.canonical_uid;
+      try {
+        client.moments.recordPostedMoment({
+          moment_uid: result.canonical_uid || result.id,
+          canonical_uid: result.canonical_uid || result.id,
+          thumbnail_url: thumbUrl,
+          video_url: videoUrl,
+          caption: finalCaption || '',
+          created_at: new Date().toISOString()
+        });
+      } catch (_) {}
+      if (!result.caption && finalCaption) {
+        result.caption = finalCaption;
+      }
+      if (!result.pill_info) {
+        result.pill_info = buildPillInfoFromOverlays(result.overlays, finalCaption) || {
+          overlay_id: targetOverlayId,
+          type: targetDataType,
+          text: finalCaption,
+          icon: finalIcon || '',
+          text_color: finalTextColor,
+          colors: hasColors ? finalColors : null
+        };
+      }
     }
 
     // Lưu log bài đăng
