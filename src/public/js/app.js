@@ -16,7 +16,8 @@ let activePeerDetails = null;
 let allConversations = [];
 let chatPollInterval = null;
 let isSilentRefreshing = false;
-let activeTab = 'feed';
+let activeTab = 'post';
+let currentUploadMode = 'webcam';
 let socket = null;
 let currentFacingMode = 'user';
 let webcamMode = 'photo'; // 'photo' | 'video'
@@ -104,7 +105,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   await checkAuthAndLoadUser();
   await loadPresets();
   if (activeLocketAccount) {
-    await loadFeed();
+    // Mặc định mở Camera chụp/quay ngay như app Locket gốc
+    switchTab('post');
+    loadFeed();
   }
   initMobileSwipeGestures();
   lucide.createIcons();
@@ -149,8 +152,12 @@ async function apiFetch(endpoint, options = {}) {
 function showToast(message, type = 'info') {
   const container = document.getElementById('toast-container');
   const toast = document.createElement('div');
-  const bg = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-amber-600';
-  toast.className = `${bg} text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+  const bg = type === 'success'
+    ? 'bg-emerald-500/30 border-emerald-400/50 text-emerald-100'
+    : type === 'error'
+      ? 'bg-rose-500/35 border-rose-400/55 text-rose-100'
+      : 'bg-amber-500/30 border-amber-400/50 text-amber-100';
+  toast.className = `${bg} backdrop-blur-2xl border shadow-[0_12px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.4)] text-xs font-bold px-4 py-2.5 rounded-full flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
   toast.innerHTML = `<span>${type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ'}</span><span>${message}</span>`;
   container.appendChild(toast);
   
@@ -390,24 +397,24 @@ function switchTab(tabId) {
   }
   document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
   document.querySelectorAll('.nav-tab').forEach(btn => {
-    btn.classList.remove('bg-amber-500', 'text-black', 'shadow-lg', 'shadow-amber-500/20');
-    btn.classList.add('text-gray-300');
+    btn.classList.remove('liquid-pill-active', 'bg-amber-500', 'text-black', 'shadow-lg', 'shadow-amber-500/20', 'font-bold');
+    btn.classList.add('text-gray-300', 'font-semibold');
   });
 
   const activeBtn = document.getElementById(`tab-btn-${tabId}`);
   if (activeBtn) {
-    activeBtn.classList.add('bg-amber-500', 'text-black', 'shadow-lg', 'shadow-amber-500/20');
-    activeBtn.classList.remove('text-gray-300');
+    activeBtn.classList.add('liquid-pill-active', 'font-bold');
+    activeBtn.classList.remove('text-gray-300', 'font-semibold');
   }
 
-  // Update mobile bottom nav tabs
+  // Update mobile bottom nav tabs (iOS 26 Floating Liquid Glass)
   document.querySelectorAll('.mobile-nav-tab').forEach(btn => {
     if (btn.dataset.tab === tabId) {
-      btn.classList.add('text-amber-400');
-      btn.classList.remove('text-gray-400');
+      btn.classList.add('liquid-mobile-active', 'font-bold');
+      btn.classList.remove('text-gray-300', 'text-gray-400', 'font-semibold');
     } else {
-      btn.classList.remove('text-amber-400');
-      btn.classList.add('text-gray-400');
+      btn.classList.remove('liquid-mobile-active', 'text-amber-400', 'font-bold');
+      btn.classList.add('text-gray-300', 'font-semibold');
     }
   });
 
@@ -428,8 +435,12 @@ function switchTab(tabId) {
   }
   if (tabId === 'feed') loadFeed();
 
-  // Dừng webcam nếu rời khỏi tab post
-  if (tabId !== 'post' && webcamStream) {
+  // Tự động bật Camera khi vào tab Camera / Đăng ảnh; dừng webcam khi rời khỏi để tiết kiệm pin
+  if (tabId === 'post') {
+    if (currentUploadMode === 'webcam' && !webcamStream) {
+      startWebcam();
+    }
+  } else if (webcamStream) {
     stopWebcam();
   }
 
@@ -438,7 +449,7 @@ function switchTab(tabId) {
 
 // ================= 3.1 NATIVE MOBILE SWIPE GESTURES =================
 function initMobileSwipeGestures() {
-  const TABS_ORDER = ['feed', 'post', 'friends', 'chat', 'profile'];
+  const TABS_ORDER = ['post', 'feed', 'friends', 'chat', 'profile'];
   let touchStartX = 0;
   let touchStartY = 0;
   let touchStartTime = 0;
@@ -518,9 +529,9 @@ function changeFeedFilter(filter) {
   ['recent', 'my', 'rollcall'].forEach(f => {
     const btn = document.getElementById(`feed-sub-${f}`);
     if (f === filter) {
-      btn.className = "px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-black shadow-md transition flex items-center gap-1.5";
+      btn.className = "px-4 py-2 rounded-full text-xs font-bold liquid-pill-active transition flex items-center gap-1.5 whitespace-nowrap";
     } else {
-      btn.className = "px-4 py-2 rounded-xl text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.05] transition flex items-center gap-1.5";
+      btn.className = "px-4 py-2 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap";
     }
   });
   loadFeed();
@@ -614,7 +625,7 @@ function renderMomentCard(moment) {
     const colorStyle = `color: ${textColor};`;
 
     pillHtml = `
-      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-xl flex items-center gap-1.5 whitespace-nowrap backdrop-blur-md border border-white/20 max-w-[88%] truncate pointer-events-none"
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-xl flex items-center gap-1.5 whitespace-nowrap backdrop-blur-xl border border-white/25 max-w-[88%] truncate pointer-events-none"
            style="${bgStyle} ${colorStyle}">
         ${icon ? `<span class="flex-shrink-0">${escapeHtml(icon)}</span>` : ''}
         <span class="truncate">${escapeHtml(text)}</span>
@@ -625,9 +636,9 @@ function renderMomentCard(moment) {
   const momentId = moment.id || moment.canonical_uid || moment.moment_uid || moment.uid;
 
   return `
-    <div id="moment-card-${momentId}" data-moment-id="${momentId}" class="glass-panel rounded-3xl overflow-hidden border border-white/[0.08] hover:border-amber-500/30 transition-all duration-300 flex flex-col shadow-lg">
+    <div id="moment-card-${momentId}" data-moment-id="${momentId}" class="glass-panel rounded-[30px] overflow-hidden hover:border-amber-400/45 transition-all duration-300 flex flex-col">
       <!-- Card Header -->
-      <div class="p-3.5 flex items-center justify-between border-b border-white/[0.06]">
+      <div class="p-3.5 flex items-center justify-between border-b border-white/[0.08]">
         <div onclick="openUserProfile('${moment.user || moment.user_uid || moment.author_uid || moment.username || ''}')" class="flex items-center gap-2.5 min-w-0 cursor-pointer group/author" title="Nhấn để xem hồ sơ Discord">
           <img src="${authorAvatar}" class="w-8 h-8 rounded-full object-cover border border-amber-500/40 group-hover/author:border-amber-400 group-hover/author:scale-105 transition flex-shrink-0" onerror="this.src=DEFAULT_AVATAR">
           <div class="min-w-0">
@@ -637,8 +648,8 @@ function renderMomentCard(moment) {
         </div>
         <div class="flex items-center gap-1.5 flex-shrink-0">
           ${isMe ? `
-            <span class="text-[9px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold border border-amber-500/30">Của bạn</span>
-            <button onclick="deleteMyMoment('${momentId}')" title="Xóa khoảnh khắc này" class="p-1 rounded-lg text-gray-400 hover:text-rose-400 hover:bg-rose-500/10 transition">
+            <span class="text-[9px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 font-semibold border border-amber-400/35 backdrop-blur-md">Của bạn</span>
+            <button onclick="deleteMyMoment('${momentId}')" title="Xóa khoảnh khắc này" class="w-7 h-7 rounded-full liquid-btn text-gray-300 hover:text-rose-300 flex items-center justify-center">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             </button>
           ` : ''}
@@ -656,26 +667,26 @@ function renderMomentCard(moment) {
       </div>
 
       <!-- Card Actions -->
-      <div class="p-3 flex items-center justify-between text-xs text-gray-400 border-b border-white/[0.04]">
-        <button onclick="viewMomentViews('${momentId}', '${moment.user || moment.user_uid || ''}')" class="hover:text-amber-300 flex items-center gap-1.5 transition" title="Xem người xem & người tương tác">
-          <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+      <div class="p-3 flex items-center justify-between text-xs text-gray-200 border-b border-white/[0.06] gap-2">
+        <button onclick="viewMomentViews('${momentId}', '${moment.user || moment.user_uid || ''}')" class="px-3 py-1.5 rounded-full liquid-btn hover:text-amber-300 flex items-center gap-1.5 font-medium" title="Xem người xem & người tương tác">
+          <i data-lucide="eye" class="w-3.5 h-3.5 text-amber-400"></i>
           <span>Lượt xem & Cảm xúc</span>
         </button>
         ${isMe ? `
-          <button onclick="deleteMyMoment('${momentId}')" class="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition font-semibold border border-rose-500/20">
+          <button onclick="deleteMyMoment('${momentId}')" class="text-rose-200 hover:text-rose-100 bg-rose-500/20 hover:bg-rose-500/30 px-3 py-1.5 rounded-full flex items-center gap-1.5 transition font-semibold border border-rose-400/35 backdrop-blur-md">
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             <span>Xóa locket</span>
           </button>
         ` : `
-          <button onclick="openChatWithAuthor('${moment.user || moment.user_uid}', '${escapeHtml(authorName)}', '${authorAvatar}')" class="hover:text-amber-300 flex items-center gap-1.5 transition">
-            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+          <button onclick="openChatWithAuthor('${moment.user || moment.user_uid}', '${escapeHtml(authorName)}', '${authorAvatar}')" class="px-3 py-1.5 rounded-full liquid-btn hover:text-amber-300 flex items-center gap-1.5 font-medium">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>Nhắn tin</span>
           </button>
         `}
       </div>
 
-      <!-- Reaction Emojis Bar -->
-      <div class="p-2.5 bg-obsidian-850/80 flex items-center justify-around text-base">
+      <!-- Reaction Emojis Bar (Liquid Glass Strip) -->
+      <div class="p-2.5 bg-white/[0.03] backdrop-blur-xl flex items-center justify-around text-base">
         <button onclick="sendMomentReaction('${momentId}', '❤️')" class="hover:scale-125 transition" title="Yêu thích">❤️</button>
         <button onclick="sendMomentReaction('${momentId}', '💗')" class="hover:scale-125 transition" title="Trái tim đập">💗</button>
         <button onclick="sendMomentReaction('${momentId}', '🔥')" class="hover:scale-125 transition" title="Lửa nóng">🔥</button>
@@ -818,17 +829,17 @@ function switchViewersModalTab(tab) {
 
   if (tab === 'viewers') {
     if (btnViewers) {
-      btnViewers.className = "flex-1 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-amber-500 text-black shadow-md";
+      btnViewers.className = "flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 liquid-pill-active";
     }
     if (btnReactions) {
-      btnReactions.className = "flex-1 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-white";
+      btnReactions.className = "flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 text-gray-300 hover:text-white";
     }
   } else {
     if (btnReactions) {
-      btnReactions.className = "flex-1 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-amber-500 text-black shadow-md";
+      btnReactions.className = "flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 liquid-pill-active";
     }
     if (btnViewers) {
-      btnViewers.className = "flex-1 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-white";
+      btnViewers.className = "flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 text-gray-300 hover:text-white";
     }
   }
 
@@ -912,11 +923,11 @@ async function loadPresets() {
 function renderCategories() {
   const container = document.getElementById('presets-categories');
   const total = Object.keys(allPresets).length;
-  let html = `<button onclick="selectCategory('all')" id="cat-all" class="cat-btn px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-black whitespace-nowrap">Tất cả (${total})</button>`;
+  let html = `<button onclick="selectCategory('all')" id="cat-all" class="cat-btn px-3 py-1 rounded-full text-[11px] font-bold liquid-pill-active whitespace-nowrap">Tất cả (${total})</button>`;
   
   allCategories.forEach(cat => {
     html += `
-      <button onclick="selectCategory('${cat}')" id="cat-${cat.replace(/\s+/g, '_')}" class="cat-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-400 hover:text-white bg-obsidian-850 border border-white/[0.08] whitespace-nowrap">
+      <button onclick="selectCategory('${cat}')" id="cat-${cat.replace(/\s+/g, '_')}" class="cat-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-300 hover:text-white liquid-btn whitespace-nowrap">
         ${cat}
       </button>
     `;
@@ -927,11 +938,11 @@ function renderCategories() {
 function selectCategory(cat) {
   activeCategory = cat;
   document.querySelectorAll('.cat-btn').forEach(btn => {
-    btn.className = "cat-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-400 hover:text-white bg-obsidian-850 border border-white/[0.08] whitespace-nowrap";
+    btn.className = "cat-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-300 hover:text-white liquid-btn whitespace-nowrap";
   });
   const activeBtn = cat === 'all' ? document.getElementById('cat-all') : document.getElementById(`cat-${cat.replace(/\s+/g, '_')}`);
   if (activeBtn) {
-    activeBtn.className = "cat-btn px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-black whitespace-nowrap";
+    activeBtn.className = "cat-btn px-3 py-1 rounded-full text-[11px] font-bold liquid-pill-active whitespace-nowrap";
   }
   renderPresets();
 }
@@ -1136,6 +1147,7 @@ function updateLivePreview() {
 
 // Media Upload & Webcam Handling
 function setUploadMode(mode) {
+  currentUploadMode = mode;
   const fileZone = document.getElementById('file-upload-zone');
   const webcamZone = document.getElementById('webcam-zone');
   const btnFile = document.getElementById('upload-mode-file');
@@ -1144,14 +1156,14 @@ function setUploadMode(mode) {
   if (mode === 'file') {
     fileZone.classList.remove('hidden');
     webcamZone.classList.add('hidden');
-    btnFile.className = "px-3 py-1 rounded-lg text-xs font-bold bg-amber-500 text-black transition";
-    btnWebcam.className = "px-3 py-1 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition";
+    btnFile.className = "px-3.5 py-1.5 rounded-full text-xs font-bold liquid-pill-active transition";
+    btnWebcam.className = "px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition";
     stopWebcam();
   } else {
     fileZone.classList.add('hidden');
     webcamZone.classList.remove('hidden');
-    btnWebcam.className = "px-3 py-1 rounded-lg text-xs font-bold bg-amber-500 text-black transition";
-    btnFile.className = "px-3 py-1 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition";
+    btnWebcam.className = "px-3.5 py-1.5 rounded-full text-xs font-bold liquid-pill-active transition";
+    btnFile.className = "px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition";
     startWebcam();
   }
 }
@@ -1198,17 +1210,17 @@ function setWebcamMode(mode) {
   retakeWebcamRecording();
 
   if (mode === 'photo') {
-    if (btnPhoto) btnPhoto.className = "px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-black flex items-center gap-1.5 transition";
-    if (btnVideo) btnVideo.className = "px-4 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white flex items-center gap-1.5 transition";
+    if (btnPhoto) btnPhoto.className = "px-4 py-1.5 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1.5 transition";
+    if (btnVideo) btnVideo.className = "px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition";
     if (snapBtn) snapBtn.classList.remove('hidden');
     if (recordBtn) recordBtn.classList.add('hidden');
-    if (hint) hint.textContent = 'Nhấn Chụp Ngay để chụp ảnh tức thì từ Webcam';
+    if (hint) hint.textContent = 'Nhấn nút tròn giữa để chụp ảnh tức thì hoặc chuyển sang Quay video (tối đa 30s)';
   } else {
-    if (btnVideo) btnVideo.className = "px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-black flex items-center gap-1.5 transition";
-    if (btnPhoto) btnPhoto.className = "px-4 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white flex items-center gap-1.5 transition";
+    if (btnVideo) btnVideo.className = "px-4 py-1.5 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1.5 transition";
+    if (btnPhoto) btnPhoto.className = "px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition";
     if (snapBtn) snapBtn.classList.add('hidden');
     if (recordBtn) recordBtn.classList.remove('hidden');
-    if (hint) hint.textContent = 'Nhấn Bắt đầu quay để quay clip ngắn (tối đa 30s) kèm âm thanh';
+    if (hint) hint.textContent = 'Nhấn nút đỏ giữa để quay clip ngắn (tối đa 30s) kèm âm thanh';
     
     // Yêu cầu nạp micro nếu luồng hiện tại chưa có track audio
     if (webcamStream && webcamStream.getAudioTracks().length === 0) {
@@ -1218,10 +1230,20 @@ function setWebcamMode(mode) {
   lucide.createIcons();
 }
 
+let isStartingWebcam = false;
+
 async function startWebcam() {
+  if (isStartingWebcam) return;
+  isStartingWebcam = true;
   stopWebcam();
   const video = document.getElementById('webcam-video');
   const needAudio = (webcamMode === 'video');
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    isStartingWebcam = false;
+    showToast('Trình duyệt yêu cầu HTTPS hoặc không hỗ trợ camera trực tiếp.', 'info');
+    return;
+  }
 
   // Đảm bảo video live preview LUÔN TẮT TIẾNG để triệt tiêu hiện tượng vòng lặp hồi tiếp âm thanh (Acoustic Feedback Loop)
   if (video) {
@@ -1284,6 +1306,8 @@ async function startWebcam() {
         showToast('Không thể mở camera webcam: ' + e3.message, 'error');
       }
     }
+  } finally {
+    isStartingWebcam = false;
   }
 }
 
@@ -1331,6 +1355,15 @@ function captureWebcamSnapshot() {
 
   const base64 = canvas.toDataURL('image/jpeg', 0.9);
   
+  // Hiệu ứng chớp shutter mượt mà như Camera iOS
+  const flashEl = document.getElementById('webcam-flash-overlay');
+  if (flashEl) {
+    flashEl.classList.remove('animate-shutter-flash');
+    void flashEl.offsetWidth;
+    flashEl.classList.add('animate-shutter-flash');
+  }
+  try { navigator.vibrate?.(15); } catch (_) {}
+
   // Hiển thị lên Live Preview
   const liveImg = document.getElementById('live-preview-img');
   const liveVideo = document.getElementById('live-preview-video');
@@ -1421,7 +1454,7 @@ function startWebcamRecording() {
   }
   if (recordBtnText) recordBtnText.textContent = 'Dừng quay (00:00)';
   if (recordIcon) {
-    recordIcon.className = 'w-3 h-3 rounded-sm bg-white animate-pulse';
+    recordIcon.className = 'w-7 h-7 rounded-lg bg-gradient-to-br from-rose-500 to-red-600 shadow-[0_0_20px_rgba(244,63,94,0.85)] animate-pulse transition-all duration-200';
   }
 
   if (recordingTimer) clearInterval(recordingTimer);
@@ -1459,7 +1492,7 @@ function stopWebcamRecording(shouldSave = true) {
   if (progressBar) progressBar.classList.add('hidden');
   if (recordBtnText) recordBtnText.textContent = 'Bắt đầu quay';
   if (recordIcon) {
-    recordIcon.className = 'w-3 h-3 rounded-full bg-white animate-pulse';
+    recordIcon.className = 'w-9 h-9 rounded-full bg-gradient-to-br from-rose-500 to-red-600 shadow-[0_0_18px_rgba(244,63,94,0.7)] transition-all duration-200';
   }
 
   if (mediaRecorder && mediaRecorder.state === 'recording') {
@@ -1760,6 +1793,9 @@ async function submitMomentPost() {
       if (typeof removeSpotifyTrack === 'function') {
         removeSpotifyTrack();
       }
+      if (typeof retakeWebcamRecording === 'function') {
+        retakeWebcamRecording();
+      }
 
       switchTab('feed');
     } else {
@@ -1958,14 +1994,14 @@ function switchFriendSubtab(tab) {
   if (tab === 'list') {
     listGrid.classList.remove('hidden');
     reqGrid.classList.add('hidden');
-    tabList.className = "text-amber-400 border-b-2 border-amber-400 pb-2 flex items-center gap-1.5";
-    tabReq.className = "hover:text-white pb-2 flex items-center gap-1.5";
+    tabList.className = "px-4 py-2 rounded-full liquid-pill-active flex items-center gap-1.5 transition";
+    tabReq.className = "px-4 py-2 rounded-full text-gray-300 hover:text-white hover:bg-white/[0.08] flex items-center gap-1.5 transition";
     loadFriends();
   } else {
     listGrid.classList.add('hidden');
     reqGrid.classList.remove('hidden');
-    tabReq.className = "text-amber-400 border-b-2 border-amber-400 pb-2 flex items-center gap-1.5";
-    tabList.className = "hover:text-white pb-2 flex items-center gap-1.5";
+    tabReq.className = "px-4 py-2 rounded-full liquid-pill-active flex items-center gap-1.5 transition";
+    tabList.className = "px-4 py-2 rounded-full text-gray-300 hover:text-white hover:bg-white/[0.08] flex items-center gap-1.5 transition";
     loadFriendRequests();
   }
 }
@@ -2951,11 +2987,11 @@ function setFriendMomentsViewMode(mode) {
   const btnCards = document.getElementById('btn-fm-view-cards');
   if (btnGrid && btnCards) {
     if (mode === 'grid') {
-      btnGrid.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-400 bg-white/10 flex items-center gap-1 transition";
-      btnCards.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-400 hover:text-white flex items-center gap-1 transition";
+      btnGrid.className = "px-3 py-1 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1 transition";
+      btnCards.className = "px-3 py-1 rounded-full text-xs font-semibold text-gray-300 hover:text-white flex items-center gap-1 transition";
     } else {
-      btnCards.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-400 bg-white/10 flex items-center gap-1 transition";
-      btnGrid.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-400 hover:text-white flex items-center gap-1 transition";
+      btnCards.className = "px-3 py-1 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1 transition";
+      btnGrid.className = "px-3 py-1 rounded-full text-xs font-semibold text-gray-300 hover:text-white flex items-center gap-1 transition";
     }
   }
   renderFriendMomentsContent();
@@ -2965,9 +3001,9 @@ function setFriendMomentsFilter(filter) {
   friendMomentsState.activeFilter = filter;
   document.querySelectorAll('.fm-filter-pill').forEach(btn => {
     if (btn.dataset.filter === filter) {
-      btn.className = "fm-filter-pill px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition whitespace-nowrap";
+      btn.className = "fm-filter-pill px-3 py-1 rounded-full text-[11px] font-bold liquid-pill-active transition whitespace-nowrap";
     } else {
-      btn.className = "fm-filter-pill px-3 py-1 rounded-full text-[11px] font-semibold bg-obsidian-850 text-gray-400 border border-white/10 hover:text-white transition whitespace-nowrap";
+      btn.className = "fm-filter-pill px-3 py-1 rounded-full text-[11px] font-semibold text-gray-300 hover:text-white liquid-btn transition whitespace-nowrap";
     }
   });
   renderFriendMomentsContent();

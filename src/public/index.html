@@ -127,42 +127,42 @@
   <!-- Top Notification Toast Container -->
   <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Header -->
-  <header class="sticky top-0 z-40 glass-panel border-b border-white/[0.08] backdrop-blur-xl">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+  <!-- Header (iOS 26 Floating Liquid Glass Bar) -->
+  <header class="sticky top-0 z-40 px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pointer-events-none">
+    <div class="max-w-7xl mx-auto px-3.5 sm:px-5 h-16 rounded-[28px] liquid-glass-bar flex items-center justify-between gap-3 pointer-events-auto">
       
       <!-- Brand Logo -->
       <a href="/app" class="flex items-center gap-2.5 group shrink-0">
-        <img src="/images/locket.webp" alt="Locket Pro" class="w-9 h-9 rounded-2xl shadow-md shadow-amber-500/25 ring-1 ring-amber-500/30 group-hover:scale-105 transition-transform duration-200 object-cover">
+        <img src="/images/locket.webp" alt="Locket Pro" class="w-9 h-9 rounded-2xl shadow-md shadow-amber-500/25 ring-1 ring-white/30 group-hover:scale-105 transition-transform duration-200 object-cover">
         <div class="flex items-center gap-1.5">
-          <span class="font-brand text-2xl text-amber-400 tracking-wide leading-none">Locket Pro</span>
-          <span class="hidden sm:inline-block text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Web</span>
+          <span class="font-brand text-2xl text-amber-400 tracking-wide leading-none drop-shadow">Locket Pro</span>
+          <span class="hidden sm:inline-block text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 backdrop-blur-md">iOS 26 Glass</span>
         </div>
       </a>
 
-      <!-- Navigation Tabs (Desktop) -->
-      <nav class="hidden md:flex items-center gap-1 p-1 rounded-2xl bg-obsidian-850/90 border border-white/[0.06]">
-        <button onclick="switchTab('feed')" id="tab-btn-feed" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap bg-amber-500 text-black shadow-lg shadow-amber-500/20">
-          <i data-lucide="newspaper" class="w-4 h-4"></i>
+      <!-- Navigation Tabs (Desktop - Liquid Glass Segmented Bar) -->
+      <nav class="hidden md:flex items-center gap-1 p-1 rounded-full liquid-segment">
+        <button onclick="switchTab('post')" id="tab-btn-post" class="nav-tab px-4 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap liquid-pill-active">
+          <i data-lucide="camera" class="w-4 h-4"></i>
+          <span>Camera</span>
+        </button>
+
+        <button onclick="switchTab('feed')" id="tab-btn-feed" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="newspaper" class="w-4 h-4 text-amber-400"></i>
           <span>Bảng tin</span>
         </button>
 
-        <button onclick="switchTab('post')" id="tab-btn-post" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.05] transition flex items-center gap-1.5 whitespace-nowrap">
-          <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
-          <span>Đăng khoảnh khắc</span>
-        </button>
-
-        <button onclick="switchTab('friends')" id="tab-btn-friends" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.05] transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('friends')" id="tab-btn-friends" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
           <span>Bạn bè</span>
         </button>
 
-        <button onclick="switchTab('chat')" id="tab-btn-chat" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.05] transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('chat')" id="tab-btn-chat" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i>
           <span>Trò chuyện</span>
         </button>
 
-        <button onclick="switchTab('profile')" id="tab-btn-profile" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.05] transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('profile')" id="tab-btn-profile" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="sliders" class="w-4 h-4 text-amber-400"></i>
           <span>Cài đặt</span>
         </button>
@@ -171,23 +171,23 @@
       <!-- Right Header Actions (Account Switcher & Add Account) -->
       <div class="flex items-center gap-2 shrink-0">
         <!-- Active Account Badge (Click to open switcher/modal) -->
-        <div onclick="openAccountModal()" class="cursor-pointer px-2.5 py-1.5 rounded-2xl bg-obsidian-800/90 border border-white/[0.08] hover:border-amber-500/40 hover:bg-obsidian-750 transition flex items-center gap-2 group">
-          <img id="header-account-avatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='1.5'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'%3E%3C/path%3E%3Ccircle cx='12' cy='7' r='4'%3E%3C/circle%3E%3C/svg%3E" alt="Avatar" class="w-7 h-7 rounded-full object-cover ring-1 ring-amber-500/40 bg-white/5">
+        <div onclick="openAccountModal()" class="cursor-pointer px-2.5 py-1.5 rounded-full liquid-btn hover:border-amber-400/50 transition flex items-center gap-2 group">
+          <img id="header-account-avatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='1.5'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'%3E%3C/path%3E%3Ccircle cx='12' cy='7' r='4'%3E%3C/circle%3E%3C/svg%3E" alt="Avatar" class="w-7 h-7 rounded-full object-cover ring-1 ring-amber-400/50 bg-white/5">
           <div class="text-left hidden sm:block">
-            <p id="header-account-name" class="text-xs font-bold text-gray-200 group-hover:text-white leading-tight truncate max-w-[120px]">Chưa kết nối Locket</p>
+            <p id="header-account-name" class="text-xs font-bold text-gray-100 group-hover:text-white leading-tight truncate max-w-[120px]">Chưa kết nối Locket</p>
             <p id="header-account-username" class="text-[10px] text-gray-400 leading-tight truncate max-w-[120px]">Nhấn để thêm nick</p>
           </div>
-          <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-400 group-hover:text-amber-400 transition hidden sm:block"></i>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-300 group-hover:text-amber-300 transition hidden sm:block"></i>
         </div>
 
         <!-- Add Account Button -->
-        <button onclick="openAddAccountModal()" title="Thêm tài khoản Locket" class="hidden sm:flex items-center gap-1.5 btn-locket px-3 py-1.5 rounded-xl text-xs font-bold transition">
+        <button onclick="openAddAccountModal()" title="Thêm tài khoản Locket" class="hidden sm:flex items-center gap-1.5 btn-locket px-3.5 py-2 rounded-full text-xs font-bold transition">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
           <span>Thêm nick</span>
         </button>
 
         <!-- User Logout Menu -->
-        <button onclick="logout()" title="Đăng xuất" class="p-2 rounded-xl bg-obsidian-800/90 border border-white/[0.08] hover:border-rose-500/40 hover:text-rose-400 text-gray-400 transition">
+        <button onclick="logout()" title="Đăng xuất" class="w-9 h-9 rounded-full liquid-btn flex items-center justify-center hover:border-rose-400/50 hover:text-rose-300 text-gray-300 transition">
           <i data-lucide="log-out" class="w-4 h-4"></i>
         </button>
       </div>
@@ -196,29 +196,29 @@
   </header>
 
   <!-- Main Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8 z-10">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-10 z-10">
     
     <!-- ================= TAB 1: BẢNG TIN (FEED) ================= -->
-    <section id="section-feed" class="tab-section space-y-6">
+    <section id="section-feed" class="tab-section hidden space-y-6">
       
       <!-- Feed Filter Sub-Tabs -->
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-2 p-1 rounded-2xl bg-obsidian-850 border border-white/[0.06]">
-          <button onclick="changeFeedFilter('recent')" id="feed-sub-recent" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-black shadow-md transition flex items-center gap-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 p-1 rounded-full liquid-segment overflow-x-auto max-w-full">
+          <button onclick="changeFeedFilter('recent')" id="feed-sub-recent" class="px-4 py-2 rounded-full text-xs font-bold liquid-pill-active transition flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="users" class="w-3.5 h-3.5"></i>
             <span>Bạn bè đăng gần đây</span>
           </button>
-          <button onclick="changeFeedFilter('my')" id="feed-sub-my" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.05] transition flex items-center gap-1.5">
+          <button onclick="changeFeedFilter('my')" id="feed-sub-my" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="user" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>Khoảnh khắc của tui</span>
           </button>
-          <button onclick="changeFeedFilter('rollcall')" id="feed-sub-rollcall" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.05] transition flex items-center gap-1.5">
+          <button onclick="changeFeedFilter('rollcall')" id="feed-sub-rollcall" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>Rollcall tuần này</span>
           </button>
         </div>
 
-        <button onclick="loadFeed()" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-300 bg-obsidian-800 border border-white/[0.08] hover:border-amber-500/40 hover:text-amber-300 transition flex items-center gap-2">
+        <button onclick="loadFeed()" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-200 liquid-btn hover:text-amber-300 transition flex items-center gap-2">
           <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
           <span>Làm mới</span>
         </button>
@@ -235,65 +235,70 @@
 
     </section>
 
-    <!-- ================= TAB 2: ĐĂNG KHOẢNH KHẮC (158 PRESETS) ================= -->
-    <section id="section-post" class="tab-section hidden space-y-8">
+    <!-- ================= TAB 2: CAMERA & ĐĂNG KHOẢNH KHẮC (Mặc định mở khi vào app) ================= -->
+    <section id="section-post" class="tab-section space-y-6">
       
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
-        <!-- Left: Upload & Presets Configuration (7 cols) -->
+        <!-- Left: Camera Viewfinder, Upload & Presets Configuration (7 cols) -->
         <div class="lg:col-span-7 space-y-6">
           
-          <!-- Step 1: Media Selection -->
-          <div class="glass-panel p-6 rounded-3xl space-y-4">
-            <div class="flex items-center justify-between">
+          <!-- Step 1: Camera & Media Selection (Camera Active By Default Like Native Locket) -->
+          <div class="glass-panel p-5 sm:p-6 rounded-[32px] space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                <i data-lucide="image" class="w-4 h-4 text-amber-400"></i>
-                <span>1. Chọn ảnh hoặc video</span>
+                <span class="w-7 h-7 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center">
+                  <i data-lucide="camera" class="w-4 h-4"></i>
+                </span>
+                <span>1. Chụp / Quay Camera Locket</span>
               </h3>
               
-              <!-- Toggle File / Webcam -->
-              <div class="flex items-center gap-1 p-1 rounded-xl bg-obsidian-900 border border-white/[0.08]">
-                <button onclick="setUploadMode('file')" id="upload-mode-file" class="px-3 py-1 rounded-lg text-xs font-bold bg-amber-500 text-black transition">Tải file</button>
-                <button onclick="setUploadMode('webcam')" id="upload-mode-webcam" class="px-3 py-1 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition">Chụp Webcam</button>
+              <!-- Toggle Webcam / File -->
+              <div class="flex items-center gap-1 p-1 rounded-full liquid-segment">
+                <button onclick="setUploadMode('webcam')" id="upload-mode-webcam" class="px-3.5 py-1.5 rounded-full text-xs font-bold liquid-pill-active transition">Camera</button>
+                <button onclick="setUploadMode('file')" id="upload-mode-file" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition">Tải file</button>
               </div>
             </div>
 
-            <!-- File Upload Drag & Drop Zone -->
+            <!-- File Upload Drag & Drop Zone (Hidden by default) -->
             <div id="file-upload-zone" onclick="document.getElementById('post-file-input').click()" 
-                 class="border-2 border-dashed border-white/10 hover:border-amber-500/50 rounded-2xl p-8 text-center cursor-pointer transition bg-obsidian-900/60 group">
+                 class="hidden border-2 border-dashed border-white/20 hover:border-amber-400/60 rounded-[26px] p-8 text-center cursor-pointer transition liquid-glass group">
               <input type="file" id="post-file-input" accept="image/*,video/mp4,video/quicktime" class="hidden" onchange="handleFileSelected(this.files)">
               
-              <div class="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition">
+              <div class="w-12 h-12 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition shadow-lg">
                 <i data-lucide="upload-cloud" class="w-6 h-6"></i>
               </div>
-              <p class="text-sm font-semibold text-gray-200">Kéo thả ảnh/video vào đây hoặc nhấn để chọn</p>
-              <p class="text-xs text-gray-500 mt-1">Hỗ trợ JPG, PNG, WEBP, MP4, MOV (Tối đa 100MB)</p>
-              <p id="selected-file-label" class="text-xs text-amber-400 mt-3 font-mono font-medium hidden"></p>
+              <p class="text-sm font-semibold text-gray-100">Kéo thả ảnh/video vào đây hoặc nhấn để chọn</p>
+              <p class="text-xs text-gray-400 mt-1">Hỗ trợ JPG, PNG, WEBP, MP4, MOV (Tối đa 100MB)</p>
+              <p id="selected-file-label" class="text-xs text-amber-300 mt-3 font-mono font-medium hidden"></p>
             </div>
 
-            <!-- Webcam Viewfinder (Hidden by default) -->
-            <div id="webcam-zone" class="hidden space-y-3">
-              <!-- Mode selector: Photo / Video -->
-              <div class="flex items-center justify-center gap-2 mb-2">
-                <div class="inline-flex p-1 rounded-xl bg-obsidian-900 border border-white/[0.08]">
-                  <button type="button" onclick="setWebcamMode('photo')" id="webcam-mode-photo" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-black flex items-center gap-1.5 transition">
+            <!-- Webcam Viewfinder (Visible by default like Locket App) -->
+            <div id="webcam-zone" class="space-y-3.5">
+              <!-- Mode selector: Photo / Video (Liquid Glass Segmented Pill) -->
+              <div class="flex items-center justify-center gap-2">
+                <div class="inline-flex p-1 rounded-full liquid-segment">
+                  <button type="button" onclick="setWebcamMode('photo')" id="webcam-mode-photo" class="px-4 py-1.5 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1.5 transition">
                     <i data-lucide="camera" class="w-3.5 h-3.5"></i>
                     <span>Chụp ảnh</span>
                   </button>
-                  <button type="button" onclick="setWebcamMode('video')" id="webcam-mode-video" class="px-4 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white flex items-center gap-1.5 transition">
+                  <button type="button" onclick="setWebcamMode('video')" id="webcam-mode-video" class="px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition">
                     <i data-lucide="video" class="w-3.5 h-3.5"></i>
                     <span>Quay video</span>
                   </button>
                 </div>
               </div>
 
-              <div class="relative aspect-square max-w-sm mx-auto rounded-2xl overflow-hidden bg-black border border-white/10 shadow-2xl">
+              <div id="webcam-viewfinder" class="relative aspect-square max-w-sm mx-auto rounded-[36px] overflow-hidden bg-black border border-white/25 shadow-[0_24px_60px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.3)]">
+                <!-- Shutter flash overlay -->
+                <div id="webcam-flash-overlay" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-30"></div>
+
                 <!-- Recording top progress bar -->
-                <div id="webcam-record-progress" class="hidden absolute top-0 left-0 h-1.5 bg-gradient-to-r from-red-600 to-amber-500 z-30 transition-all duration-300" style="width: 0%;"></div>
+                <div id="webcam-record-progress" class="hidden absolute top-0 left-0 h-1.5 bg-gradient-to-r from-rose-500 via-amber-400 to-amber-500 z-30 transition-all duration-300" style="width: 0%;"></div>
 
                 <!-- Recording status badge -->
-                <div id="webcam-record-status" class="hidden absolute top-3 left-3 z-30 flex items-center gap-2 bg-black/75 border border-red-500/50 backdrop-blur-md px-3 py-1 rounded-full shadow-lg">
-                  <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                <div id="webcam-record-status" class="hidden absolute top-3.5 left-3.5 z-30 flex items-center gap-2 liquid-glass-bar border-rose-400/50 px-3.5 py-1.5 rounded-full">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
                   <span id="webcam-record-timer" class="text-[11px] font-mono font-bold text-white tracking-wider">00:00 / 00:30</span>
                 </div>
 
@@ -306,45 +311,60 @@
                   <video id="webcam-recorded-video" autoplay loop muted playsinline class="w-full h-full object-cover"></video>
                   
                   <!-- Sound Toggle Button for preview (Muted by default) -->
-                  <button type="button" onclick="toggleWebcamRecordedAudio()" id="btn-toggle-webcam-audio" class="absolute top-4 right-4 z-30 p-2.5 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 text-white backdrop-blur-md transition shadow-lg active:scale-95" title="Bật/Tắt âm thanh xem lại">
-                    <i data-lucide="volume-x" class="w-4 h-4 text-amber-400"></i>
+                  <button type="button" onclick="toggleWebcamRecordedAudio()" id="btn-toggle-webcam-audio" class="absolute top-4 right-4 z-30 w-10 h-10 rounded-full liquid-btn text-white flex items-center justify-center" title="Bật/Tắt âm thanh xem lại">
+                    <i data-lucide="volume-x" class="w-4 h-4 text-amber-300"></i>
                   </button>
 
-                  <div class="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-3 z-30 px-4">
-                    <button type="button" onclick="retakeWebcamRecording()" class="px-4 py-2 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 text-white text-xs font-semibold flex items-center gap-1.5 backdrop-blur-md transition active:scale-95 shadow-lg">
-                      <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-400"></i>
+                  <div class="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-2.5 z-30 px-4">
+                    <button type="button" onclick="retakeWebcamRecording()" class="px-4 py-2 rounded-full liquid-btn text-white text-xs font-semibold flex items-center gap-1.5">
+                      <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-300"></i>
                       <span>Quay lại</span>
                     </button>
-                    <button type="button" onclick="confirmWebcamRecording()" class="px-5 py-2 rounded-full btn-locket text-xs font-bold flex items-center gap-1.5 shadow-xl transition active:scale-95">
+                    <button type="button" onclick="confirmWebcamRecording()" class="px-5 py-2 rounded-full btn-locket text-xs font-bold flex items-center gap-1.5">
                       <i data-lucide="check" class="w-3.5 h-3.5"></i>
-                      <span>Sử dụng video này</span>
+                      <span>Dùng video này</span>
                     </button>
                   </div>
                 </div>
 
-                <!-- Live Camera Controls Bottom Bar -->
-                <div id="webcam-live-controls" class="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-3 z-10 px-4">
-                  <button type="button" onclick="flipWebcam()" title="Đổi camera Trước / Sau" class="w-10 h-10 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white hover:text-amber-400 hover:border-amber-400/50 flex items-center justify-center transition active:scale-95 shadow-lg">
-                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                <!-- Native Locket Liquid Glass Camera Controls Bottom Bar -->
+                <div id="webcam-live-controls" class="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-6 z-10 px-4">
+                  <!-- Flip Camera -->
+                  <button type="button" onclick="flipWebcam()" title="Đổi camera Trước / Sau" class="w-12 h-12 rounded-full liquid-btn text-white hover:text-amber-300 flex items-center justify-center">
+                    <i data-lucide="refresh-cw" class="w-5 h-5"></i>
                   </button>
 
-                  <!-- Photo Shoot Button -->
-                  <button type="button" id="btn-webcam-photo-snap" onclick="captureWebcamSnapshot()" class="px-6 py-2.5 rounded-full btn-locket text-xs font-bold flex items-center gap-2 shadow-2xl">
-                    <i data-lucide="camera" class="w-4 h-4"></i>
-                    <span>Chụp Ngay</span>
+                  <!-- Photo Shutter Button (Iconic Locket Ring) -->
+                  <button type="button" id="btn-webcam-photo-snap" onclick="captureWebcamSnapshot()" title="Chụp ảnh ngay" class="liquid-shutter-ring flex items-center justify-center cursor-pointer group">
+                    <span class="w-full h-full rounded-full bg-gradient-to-br from-white via-amber-50 to-amber-300 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),0_4px_14px_rgba(245,158,11,0.4)] flex items-center justify-center transition-transform duration-150 group-hover:scale-95">
+                      <i data-lucide="camera" class="w-6 h-6 text-obsidian-950"></i>
+                    </span>
                   </button>
 
                   <!-- Video Record Button (Hidden when in photo mode) -->
-                  <button type="button" id="btn-webcam-video-record" onclick="toggleWebcamRecording()" class="hidden px-6 py-2.5 rounded-full bg-red-600 hover:bg-red-500 text-white text-xs font-bold flex items-center gap-2 shadow-2xl shadow-red-900/50 transition active:scale-95">
-                    <span id="webcam-record-icon" class="w-3 h-3 rounded-full bg-white animate-pulse"></span>
-                    <span id="btn-webcam-record-text">Bắt đầu quay</span>
+                  <button type="button" id="btn-webcam-video-record" onclick="toggleWebcamRecording()" title="Bắt đầu / Dừng quay video" class="hidden liquid-shutter-ring flex items-center justify-center cursor-pointer relative group">
+                    <span class="w-full h-full rounded-full bg-black/35 flex items-center justify-center">
+                      <span id="webcam-record-icon" class="w-9 h-9 rounded-full bg-gradient-to-br from-rose-500 to-red-600 shadow-[0_0_18px_rgba(244,63,94,0.7)] transition-all duration-200"></span>
+                    </span>
+                    <span id="btn-webcam-record-text" class="sr-only">Bắt đầu quay</span>
+                  </button>
+
+                  <!-- Upload from Gallery Quick Button -->
+                  <button type="button" onclick="setUploadMode('file')" title="Chọn ảnh / video từ thư viện" class="w-12 h-12 rounded-full liquid-btn text-white hover:text-amber-300 flex items-center justify-center">
+                    <i data-lucide="image" class="w-5 h-5"></i>
                   </button>
                 </div>
               </div>
 
-              <p id="webcam-mode-hint" class="text-center text-[11px] text-gray-500 italic">
-                Nhấn Chụp Ngay để chụp ảnh tức thì hoặc chuyển sang Quay video (tối đa 30s)
-              </p>
+              <div class="flex flex-col sm:flex-row items-center justify-center gap-2 pt-0.5">
+                <p id="webcam-mode-hint" class="text-center text-[11px] text-gray-300">
+                  Nhấn nút tròn giữa để chụp ảnh tức thì hoặc chuyển sang Quay video (tối đa 30s)
+                </p>
+                <button type="button" onclick="document.getElementById('post-caption-input')?.focus(); document.getElementById('post-caption-input')?.scrollIntoView({ behavior: 'smooth', block: 'center' });" class="px-3 py-1 rounded-full liquid-btn text-[11px] font-semibold text-amber-300 flex items-center gap-1 shrink-0">
+                  <i data-lucide="sparkles" class="w-3 h-3"></i>
+                  <span>Thêm Caption & Đăng ↓</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -389,29 +409,29 @@
                 </div>
               </div>
 
-              <!-- Dynamic Preset Tools (Browser Time, GPS Location & Spotify) -->
-              <div id="dynamic-preset-tools" class="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                <button type="button" onclick="openSpotifyModal()" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 font-medium flex items-center gap-1.5 transition">
-                  <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
-                  <span id="spotify-btn-label">Gắn nhạc Spotify</span>
-                </button>
-                <button type="button" onclick="getBrowserGPSLocation()" class="px-3 py-1.5 rounded-xl bg-teal-500/20 text-teal-300 border border-teal-500/30 hover:bg-teal-500/30 font-medium flex items-center gap-1.5 transition">
-                  <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
-                  <span id="gps-status-text">Lấy vị trí GPS</span>
-                </button>
-                <button type="button" onclick="refreshBrowserTime()" class="px-3 py-1.5 rounded-xl bg-blue-500/20 text-blue-300 border border-blue-500/30 hover:bg-blue-500/30 font-medium flex items-center gap-1.5 transition">
-                  <i data-lucide="clock" class="w-3.5 h-3.5"></i>
-                  <span>Lấy giờ hiện tại</span>
-                </button>
-                <div class="flex items-center gap-1 text-[11px] text-gray-400 overflow-x-auto py-1 max-w-full">
-                  <span class="text-gray-500 whitespace-nowrap">Gợi ý:</span>
-                  <button type="button" onclick="setQuickLocation('Hà Nội')" class="px-2 py-0.5 rounded-lg bg-obsidian-800 border border-white/10 hover:border-amber-400/50 hover:text-white transition whitespace-nowrap">Hà Nội</button>
-                  <button type="button" onclick="setQuickLocation('TP. Hồ Chí Minh')" class="px-2 py-0.5 rounded-lg bg-obsidian-800 border border-white/10 hover:border-amber-400/50 hover:text-white transition whitespace-nowrap">TP. HCM</button>
-                  <button type="button" onclick="setQuickLocation('Đà Nẵng')" class="px-2 py-0.5 rounded-lg bg-obsidian-800 border border-white/10 hover:border-amber-400/50 hover:text-white transition whitespace-nowrap">Đà Nẵng</button>
-                  <button type="button" onclick="setQuickLocation('Biên Hòa, Đồng Nai')" class="px-2 py-0.5 rounded-lg bg-obsidian-800 border border-white/10 hover:border-amber-400/50 hover:text-white transition whitespace-nowrap">Biên Hòa</button>
-                  <button type="button" onclick="setQuickLocation('Đà Lạt')" class="px-2 py-0.5 rounded-lg bg-obsidian-800 border border-white/10 hover:border-amber-400/50 hover:text-white transition whitespace-nowrap">Đà Lạt</button>
-                </div>
-              </div>
+          <!-- Dynamic Preset Tools (Browser Time, GPS Location & Spotify) -->
+          <div id="dynamic-preset-tools" class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+            <button type="button" onclick="openSpotifyModal()" class="px-3.5 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 backdrop-blur-md hover:bg-emerald-500/30 font-medium flex items-center gap-1.5 transition active:scale-95">
+              <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+              <span id="spotify-btn-label">Gắn nhạc Spotify</span>
+            </button>
+            <button type="button" onclick="getBrowserGPSLocation()" class="px-3.5 py-1.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/40 backdrop-blur-md hover:bg-teal-500/30 font-medium flex items-center gap-1.5 transition active:scale-95">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+              <span id="gps-status-text">Lấy vị trí GPS</span>
+            </button>
+            <button type="button" onclick="refreshBrowserTime()" class="px-3.5 py-1.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/40 backdrop-blur-md hover:bg-blue-500/30 font-medium flex items-center gap-1.5 transition active:scale-95">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span>Lấy giờ hiện tại</span>
+            </button>
+            <div class="flex items-center gap-1 text-[11px] text-gray-400 overflow-x-auto py-1 max-w-full">
+              <span class="text-gray-500 whitespace-nowrap">Gợi ý:</span>
+              <button type="button" onclick="setQuickLocation('Hà Nội')" class="px-2.5 py-1 rounded-full liquid-btn hover:text-white transition whitespace-nowrap">Hà Nội</button>
+              <button type="button" onclick="setQuickLocation('TP. Hồ Chí Minh')" class="px-2.5 py-1 rounded-full liquid-btn hover:text-white transition whitespace-nowrap">TP. HCM</button>
+              <button type="button" onclick="setQuickLocation('Đà Nẵng')" class="px-2.5 py-1 rounded-full liquid-btn hover:text-white transition whitespace-nowrap">Đà Nẵng</button>
+              <button type="button" onclick="setQuickLocation('Biên Hòa, Đồng Nai')" class="px-2.5 py-1 rounded-full liquid-btn hover:text-white transition whitespace-nowrap">Biên Hòa</button>
+              <button type="button" onclick="setQuickLocation('Đà Lạt')" class="px-2.5 py-1 rounded-full liquid-btn hover:text-white transition whitespace-nowrap">Đà Lạt</button>
+            </div>
+          </div>
             </div>
 
             <!-- Custom Gradient Builder (Hidden by default) -->
@@ -498,7 +518,7 @@
           </div>
 
           <!-- Submit Post Button -->
-          <button onclick="submitMomentPost()" id="btn-submit-post" class="w-full py-4 rounded-2xl btn-locket text-sm font-bold flex items-center justify-center gap-2">
+          <button onclick="submitMomentPost()" id="btn-submit-post" class="w-full py-4 rounded-full btn-locket text-sm font-bold flex items-center justify-center gap-2">
             <i data-lucide="rocket" class="w-5 h-5"></i>
             <span>ĐĂNG KHOẢNH KHẮC LÊN LOCKET NGAY</span>
           </button>
@@ -571,18 +591,18 @@
     <section id="section-friends" class="tab-section hidden space-y-6">
       
       <!-- Add Friend Bar -->
-      <div class="glass-panel p-4 rounded-3xl flex flex-col sm:flex-row items-center gap-2.5">
+      <div class="glass-panel p-4 rounded-[28px] flex flex-col sm:flex-row items-center gap-2.5">
         <div class="relative flex-1 w-full">
           <i data-lucide="user-plus" class="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2"></i>
           <input type="text" id="add-friend-input" onkeydown="if(event.key==='Enter') searchUserProfile()" placeholder="Nhập Username Locket hoặc dán link locket.cam/username..." 
-                 class="w-full glass-input rounded-2xl pl-11 pr-4 py-3 text-xs placeholder-gray-500">
+                 class="w-full glass-input rounded-full pl-11 pr-4 py-3 text-xs placeholder-gray-500">
         </div>
         <div class="flex items-center gap-2 w-full sm:w-auto">
-          <button onclick="searchUserProfile()" id="btn-search-user" class="px-4 py-3 rounded-2xl bg-obsidian-850 hover:bg-obsidian-800 border border-white/10 hover:border-amber-400/50 text-xs font-semibold text-gray-200 hover:text-white flex items-center gap-1.5 whitespace-nowrap justify-center flex-1 sm:flex-initial transition active:scale-95 shadow-md">
+          <button onclick="searchUserProfile()" id="btn-search-user" class="px-4 py-3 rounded-full liquid-btn hover:border-amber-400/50 text-xs font-semibold text-gray-100 hover:text-white flex items-center gap-1.5 whitespace-nowrap justify-center flex-1 sm:flex-initial">
             <i data-lucide="search" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>Xem hồ sơ</span>
           </button>
-          <button onclick="sendFriendRequest()" id="btn-send-friend" class="btn-locket px-5 py-3 rounded-2xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap justify-center flex-1 sm:flex-initial shadow-xl">
+          <button onclick="sendFriendRequest()" id="btn-send-friend" class="btn-locket px-5 py-3 rounded-full text-xs font-bold flex items-center gap-1.5 whitespace-nowrap justify-center flex-1 sm:flex-initial">
             <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
             <span>Kết bạn</span>
           </button>
@@ -590,9 +610,9 @@
       </div>
 
       <!-- My Invite Link Card -->
-      <div class="glass-panel px-4 py-3 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 bg-obsidian-850/60 border border-white/[0.06]">
+      <div class="glass-panel px-4 py-3.5 rounded-[24px] flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 truncate w-full sm:w-auto">
-          <div class="w-8 h-8 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
+          <div class="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 flex items-center justify-center shrink-0">
             <i data-lucide="link" class="w-4 h-4"></i>
           </div>
           <div class="truncate">
@@ -600,19 +620,19 @@
             <p id="my-invite-link-display" class="text-xs text-amber-300 font-mono truncate select-all">Đang tải...</p>
           </div>
         </div>
-        <button onclick="copyMyInviteLinkFromCard()" class="px-3.5 py-1.5 rounded-xl bg-obsidian-800 hover:bg-amber-500 hover:text-black border border-white/10 hover:border-transparent text-xs font-semibold text-gray-200 transition flex items-center gap-1.5 shrink-0 active:scale-95">
+        <button onclick="copyMyInviteLinkFromCard()" class="px-4 py-2 rounded-full liquid-btn hover:text-amber-300 text-xs font-semibold text-gray-100 transition flex items-center gap-1.5 shrink-0">
           <i data-lucide="copy" class="w-3.5 h-3.5"></i>
           <span>Sao chép link mời</span>
         </button>
       </div>
 
-      <!-- Friend Sub-tabs -->
-      <div class="flex items-center gap-3 border-b border-white/[0.08] pb-3 text-xs font-bold text-gray-400">
-        <button onclick="switchFriendSubtab('list')" id="friends-subtab-list" class="text-amber-400 border-b-2 border-amber-400 pb-2 flex items-center gap-1.5">
+      <!-- Friend Sub-tabs (Liquid Glass Segmented Control) -->
+      <div class="inline-flex items-center gap-1.5 p-1 rounded-full liquid-segment text-xs font-bold">
+        <button onclick="switchFriendSubtab('list')" id="friends-subtab-list" class="px-4 py-2 rounded-full liquid-pill-active flex items-center gap-1.5 transition">
           <i data-lucide="users" class="w-3.5 h-3.5"></i>
-          <span>DANH SÁCH BẠN BÈ TRÊN LOCKET (<span id="friends-count">0</span>)</span>
+          <span>Bạn bè Locket (<span id="friends-count">0</span>)</span>
         </button>
-        <button onclick="switchFriendSubtab('requests')" id="friends-subtab-requests" class="hover:text-white pb-2 flex items-center gap-1.5">
+        <button onclick="switchFriendSubtab('requests')" id="friends-subtab-requests" class="px-4 py-2 rounded-full text-gray-300 hover:text-white hover:bg-white/[0.08] flex items-center gap-1.5 transition">
           <i data-lucide="inbox" class="w-3.5 h-3.5"></i>
           <span>Lời mời kết bạn (<span id="requests-count">0</span>)</span>
         </button>
@@ -714,7 +734,7 @@
               <i data-lucide="user-check" class="w-4 h-4 text-amber-400"></i>
               <span>Thông tin tài khoản Locket</span>
             </h3>
-            <button onclick="openAddAccountModal()" class="btn-locket px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5">
+            <button onclick="openAddAccountModal()" class="btn-locket px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
               <span>Thêm nick Locket</span>
             </button>
@@ -762,7 +782,7 @@
                 <input type="text" id="profile-input-firstname" class="w-full glass-input rounded-xl px-3 py-2 text-xs">
               </div>
             </div>
-            <button onclick="updateProfileName()" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition">
+            <button onclick="updateProfileName()" class="btn-locket-outline px-4 py-2 rounded-full text-xs font-bold transition">
               Lưu tên mới
             </button>
           </div>
@@ -772,7 +792,7 @@
             <label class="text-[11px] text-gray-400 block">Ngày sinh (YYYY-MM-DD):</label>
             <div class="flex items-center gap-2">
               <input type="date" id="profile-input-birthdate" class="glass-input rounded-xl px-3 py-2 text-xs text-gray-200">
-              <button onclick="updateProfileBirthdate()" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition">
+              <button onclick="updateProfileBirthdate()" class="btn-locket-outline px-4 py-2 rounded-full text-xs font-bold transition">
                 Lưu ngày sinh
               </button>
             </div>
@@ -810,13 +830,13 @@
               <input type="text" id="device-input-ios" value="18.1.0" class="w-full glass-input rounded-xl px-3 py-2 text-xs text-gray-200">
             </div>
 
-            <button onclick="saveDeviceConfig()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition">
+            <button onclick="saveDeviceConfig()" class="w-full py-2.5 rounded-full text-xs font-bold btn-locket-outline transition">
               Áp dụng phần cứng giả lập
             </button>
           </div>
 
           <div class="pt-4 border-t border-white/[0.06]">
-            <button onclick="syncClientData()" class="w-full py-3 rounded-2xl bg-obsidian-800 border border-white/10 hover:border-amber-400 text-xs font-bold text-gray-200 hover:text-white transition flex items-center justify-center gap-2">
+            <button onclick="syncClientData()" class="w-full py-3 rounded-full liquid-btn hover:border-amber-400/50 text-xs font-bold text-gray-100 hover:text-white transition flex items-center justify-center gap-2">
               <i data-lucide="refresh-cw" class="w-4 h-4 text-amber-400"></i>
               <span>Đồng bộ Client Data & Push Notification</span>
             </button>
@@ -1029,12 +1049,12 @@
       </div>
 
       <!-- Segment Tabs Switcher: Viewers vs Reactions -->
-      <div class="flex items-center gap-2 p-1 bg-obsidian-850 rounded-2xl border border-white/10">
-        <button id="tab-btn-modal-viewers" onclick="switchViewersModalTab('viewers')" class="flex-1 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-amber-500 text-black shadow-md">
+      <div class="flex items-center gap-1.5 p-1 liquid-segment rounded-full">
+        <button id="tab-btn-modal-viewers" onclick="switchViewersModalTab('viewers')" class="flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 liquid-pill-active">
           <i data-lucide="eye" class="w-3.5 h-3.5"></i>
           <span id="label-count-viewers">Người xem (0)</span>
         </button>
-        <button id="tab-btn-modal-reactions" onclick="switchViewersModalTab('reactions')" class="flex-1 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-gray-400 hover:text-white">
+        <button id="tab-btn-modal-reactions" onclick="switchViewersModalTab('reactions')" class="flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 text-gray-300 hover:text-white">
           <i data-lucide="heart" class="w-3.5 h-3.5"></i>
           <span id="label-count-reactions">Cảm xúc (0)</span>
         </button>
@@ -1117,19 +1137,19 @@
 
         <div class="flex items-center gap-2">
           <!-- View Mode Switcher -->
-          <div class="flex items-center bg-black/40 p-1 rounded-xl border border-white/10">
-            <button id="btn-fm-view-grid" onclick="setFriendMomentsViewMode('grid')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-400 bg-white/10 flex items-center gap-1 transition" title="Xem dạng lưới thu nhỏ">
+          <div class="flex items-center p-1 rounded-full liquid-segment">
+            <button id="btn-fm-view-grid" onclick="setFriendMomentsViewMode('grid')" class="px-3 py-1 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1 transition" title="Xem dạng lưới thu nhỏ">
               <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
               <span class="hidden sm:inline">Lưới</span>
             </button>
-            <button id="btn-fm-view-cards" onclick="setFriendMomentsViewMode('cards')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-400 hover:text-white flex items-center gap-1 transition" title="Xem dạng thẻ chi tiết">
+            <button id="btn-fm-view-cards" onclick="setFriendMomentsViewMode('cards')" class="px-3 py-1 rounded-full text-xs font-semibold text-gray-300 hover:text-white flex items-center gap-1 transition" title="Xem dạng thẻ chi tiết">
               <i data-lucide="rows-3" class="w-3.5 h-3.5"></i>
               <span class="hidden sm:inline">Thẻ</span>
             </button>
           </div>
 
-          <button onclick="closeFriendMomentsModal()" class="text-gray-400 hover:text-white p-2 rounded-xl hover:bg-white/5 transition" title="Đóng">
-            <i data-lucide="x" class="w-5 h-5"></i>
+          <button onclick="closeFriendMomentsModal()" class="w-8 h-8 rounded-full liquid-btn text-gray-300 hover:text-white flex items-center justify-center" title="Đóng">
+            <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
       </div>
@@ -1252,16 +1272,16 @@
 
         <!-- Action Buttons -->
         <div class="space-y-2 pt-2 border-t border-white/[0.08]">
-          <button id="btn-mdetail-download" onclick="downloadCurrentMomentMedia()" class="btn-locket w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg">
+          <button id="btn-mdetail-download" onclick="downloadCurrentMomentMedia()" class="btn-locket w-full py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-2">
             <i data-lucide="download" class="w-4 h-4"></i>
             <span>Tải ảnh / video gốc</span>
           </button>
-          <button id="btn-mdetail-views" onclick="" class="w-full py-2 rounded-xl bg-obsidian-850 hover:bg-obsidian-800 border border-white/10 text-xs font-semibold text-gray-300 hover:text-white flex items-center justify-center gap-2 transition">
+          <button id="btn-mdetail-views" onclick="" class="w-full py-2 rounded-full liquid-btn text-xs font-semibold text-gray-100 hover:text-white flex items-center justify-center gap-2">
             <i data-lucide="eye" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>Xem lượt xem & cảm xúc</span>
           </button>
-          <button id="btn-mdetail-delete" onclick="" class="hidden w-full py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-semibold text-rose-300 hover:text-rose-200 flex items-center justify-center gap-2 transition">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5 text-rose-400"></i>
+          <button id="btn-mdetail-delete" onclick="" class="hidden w-full py-2 rounded-full bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 backdrop-blur-md text-xs font-semibold text-rose-200 flex items-center justify-center gap-2 transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5 text-rose-300"></i>
             <span>Xóa khoảnh khắc này</span>
           </button>
         </div>
@@ -1512,25 +1532,25 @@
     </div>
   </div>
 
-  <!-- Mobile Bottom Navigation Bar (iOS / App Style) -->
-  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-obsidian-950/95 backdrop-blur-xl border-t border-white/[0.08] px-2 py-2 flex items-center justify-around">
-    <button onclick="switchTab('feed')" class="mobile-nav-tab flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-semibold text-amber-400 transition" data-tab="feed">
+  <!-- Mobile Floating Bottom Navigation Bar (iOS 26 Liquid Glass Capsule Dock) -->
+  <nav class="md:hidden fixed bottom-3 left-3 right-3 z-40 liquid-glass-bar rounded-[30px] px-2 py-1.5 flex items-center justify-around">
+    <button onclick="switchTab('post')" class="mobile-nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-[22px] text-[10px] font-bold liquid-mobile-active transition" data-tab="post">
+      <i data-lucide="camera" class="w-5 h-5"></i>
+      <span>Camera</span>
+    </button>
+    <button onclick="switchTab('feed')" class="mobile-nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-[22px] text-[10px] font-semibold text-gray-300 hover:text-white transition" data-tab="feed">
       <i data-lucide="newspaper" class="w-5 h-5"></i>
       <span>Bảng tin</span>
     </button>
-    <button onclick="switchTab('post')" class="mobile-nav-tab flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-semibold text-gray-400 hover:text-white transition" data-tab="post">
-      <i data-lucide="sparkles" class="w-5 h-5"></i>
-      <span>Đăng ảnh</span>
-    </button>
-    <button onclick="switchTab('friends')" class="mobile-nav-tab flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-semibold text-gray-400 hover:text-white transition" data-tab="friends">
+    <button onclick="switchTab('friends')" class="mobile-nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-[22px] text-[10px] font-semibold text-gray-300 hover:text-white transition" data-tab="friends">
       <i data-lucide="users" class="w-5 h-5"></i>
       <span>Bạn bè</span>
     </button>
-    <button onclick="switchTab('chat')" class="mobile-nav-tab flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-semibold text-gray-400 hover:text-white transition" data-tab="chat">
+    <button onclick="switchTab('chat')" class="mobile-nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-[22px] text-[10px] font-semibold text-gray-300 hover:text-white transition" data-tab="chat">
       <i data-lucide="message-circle" class="w-5 h-5"></i>
       <span>Chat</span>
     </button>
-    <button onclick="switchTab('profile')" class="mobile-nav-tab flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-semibold text-gray-400 hover:text-white transition" data-tab="profile">
+    <button onclick="switchTab('profile')" class="mobile-nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-[22px] text-[10px] font-semibold text-gray-300 hover:text-white transition" data-tab="profile">
       <i data-lucide="sliders" class="w-5 h-5"></i>
       <span>Cài đặt</span>
     </button>
