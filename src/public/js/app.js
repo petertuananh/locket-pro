@@ -15,7 +15,8 @@ const LOCKET_STORAGE_KEYS = {
   activeChatPeer: 'locket_active_chat_peer',
   camGrid: 'locket_cam_grid',
   camTimer: 'locket_cam_timer',
-  camRecordDuration: 'locket_cam_record_duration'
+  camRecordDuration: 'locket_cam_record_duration',
+  camGesture: 'locket_cam_gesture'
 };
 const VALID_TABS = ['post', 'feed', 'friends', 'chat', 'profile'];
 
@@ -87,6 +88,14 @@ let camFlashEnabled = false;
 let camGridEnabled = getSavedState(LOCKET_STORAGE_KEYS.camGrid, 'false', ['true', 'false']) === 'true';
 let camTimerSeconds = parseInt(getSavedState(LOCKET_STORAGE_KEYS.camTimer, '0', ['0', '3', '5', '10']), 10) || 0;
 let camRecordDuration = parseInt(getSavedState(LOCKET_STORAGE_KEYS.camRecordDuration, '30', ['5', '10', '15', '30']), 10) || 30;
+let camGestureEnabled = getSavedState(LOCKET_STORAGE_KEYS.camGesture, 'false', ['true', 'false']) === 'true';
+let handLandmarkerInstance = null;
+let handLandmarkerLoadPromise = null;
+let gestureRafId = null;
+let gestureLastDetectMs = 0;
+let gestureHoldStartMs = 0;
+let gestureMissedFrames = 0;
+let gestureCooldownUntil = 0;
 let isTimerDrawerOpen = camTimerSeconds > 0;
 let countdownInterval = null;
 let isCountdownActive = false;
@@ -1871,9 +1880,12 @@ function syncCameraGridAndTimerUI() {
   const timerLabel = document.getElementById('webcam-timer-label');
   const timerOptions = document.getElementById('webcam-timer-options');
   const durationOptions = document.getElementById('webcam-duration-options');
+  const gestureBtn = document.getElementById('btn-cam-gesture');
+  const gestureHud = document.getElementById('webcam-gesture-hud');
 
   if (timerBtn) timerBtn.classList.toggle('liquid-transform-active', camTimerSeconds > 0 || isTimerDrawerOpen);
   if (timerLabel) timerLabel.textContent = camTimerSeconds > 0 ? `Hẹn giờ ${camTimerSeconds}s` : 'Hẹn giờ';
+  if (gestureBtn) gestureBtn.classList.toggle('liquid-transform-active', camGestureEnabled);
 
   const isPreviewOpen =
     !document.getElementById('webcam-photo-preview-overlay')?.classList.contains('hidden') ||
@@ -1884,6 +1896,9 @@ function syncCameraGridAndTimerUI() {
   }
   if (durationOptions) {
     durationOptions.classList.toggle('hidden', isPreviewOpen || webcamMode !== 'video');
+  }
+  if (gestureHud) {
+    gestureHud.classList.toggle('hidden', isPreviewOpen || !camGestureEnabled || !webcamStream);
   }
 
   document.querySelectorAll('.cam-timer-chip').forEach(chip => {
@@ -1901,6 +1916,241 @@ function syncCameraGridAndTimerUI() {
       ? 'cam-duration-chip px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow transition'
       : 'cam-duration-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition';
   });
+}
+
+function updateGestureHud(icon, text, progressPct = 0) {
+  const hud = document.getElementById('webcam-gesture-hud');
+  const iconEl = document.getElementById('webcam-gesture-hud-icon');
+  const textEl = document.getElementById('webcam-gesture-hud-text');
+  const progWrap = document.getElementById('webcam-gesture-progress-wrap');
+  const progBar = document.getElementById('webcam-gesture-progress-bar');
+
+  const isRecording = Boolean(mediaRecorder && mediaRecorder.state === 'recording');
+  if (hud) {
+    hud.classList.toggle('top-14', isRecording);
+    hud.classList.toggle('top-3.5', !isRecording);
+  }
+  if (iconEl) iconEl.textContent = icon || '🖐';
+  if (textEl) textEl.textContent = text || '';
+  if (progWrap && progBar) {
+    const clamped = Math.max(0, Math.min(100, progressPct || 0));
+    progWrap.classList.toggle('hidden', clamped <= 0);
+    progBar.style.width = `${clamped}%`;
+  }
+}
+
+async function ensureHandLandmarkerLoaded() {
+  if (handLandmarkerInstance) return handLandmarkerInstance;
+  if (handLandmarkerLoadPromise) return handLandmarkerLoadPromise;
+
+  handLandmarkerLoadPromise = (async () => {
+    const visionModule = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const { FilesetResolver, HandLandmarker } = visionModule;
+    const vision = await FilesetResolver.forVisionTasks(
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+    );
+    const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+
+    try {
+      handLandmarkerInstance = await HandLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
+        runningMode: 'VIDEO',
+        numHands: 1,
+        minHandDetectionConfidence: 0.6,
+        minHandPresenceConfidence: 0.6,
+        minTrackingConfidence: 0.6
+      });
+    } catch (_) {
+      handLandmarkerInstance = await HandLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
+        runningMode: 'VIDEO',
+        numHands: 1,
+        minHandDetectionConfidence: 0.6,
+        minHandPresenceConfidence: 0.6,
+        minTrackingConfidence: 0.6
+      });
+    }
+    return handLandmarkerInstance;
+  })().catch((err) => {
+    handLandmarkerLoadPromise = null;
+    throw err;
+  });
+
+  return handLandmarkerLoadPromise;
+}
+
+function isOpenFiveFingerPalm(landmarks) {
+  if (!Array.isArray(landmarks) || landmarks.length < 21) {
+    return { isFiveFingers: false, extendedCount: 0 };
+  }
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const wrist = landmarks[0];
+  const palmSize = dist(wrist, landmarks[9]);
+  if (palmSize < 0.055) {
+    return { isFiveFingers: false, extendedCount: 0 };
+  }
+
+  let extendedCount = 0;
+  // Ngón cái: so khoảng cách đầu ngón (4) tới gốc ngón út (17) so với đốt (3) tới (17), bất biến theo xoay/lật
+  if (dist(landmarks[4], landmarks[17]) > dist(landmarks[3], landmarks[17]) * 1.12 &&
+      dist(landmarks[4], landmarks[5]) > palmSize * 0.35) {
+    extendedCount++;
+  }
+
+  // 4 ngón còn lại: trỏ (5,6,8), giữa (9,10,12), áp út (13,14,16), út (17,18,20)
+  const fingerIndices = [
+    [5, 6, 8],
+    [9, 10, 12],
+    [13, 14, 16],
+    [17, 18, 20]
+  ];
+  for (const [mcpIdx, pipIdx, tipIdx] of fingerIndices) {
+    const tipDist = dist(wrist, landmarks[tipIdx]);
+    const pipDist = dist(wrist, landmarks[pipIdx]);
+    const mcpToTip = dist(landmarks[mcpIdx], landmarks[tipIdx]);
+    if (tipDist > pipDist * 1.10 && mcpToTip > palmSize * 0.50) {
+      extendedCount++;
+    }
+  }
+
+  return { isFiveFingers: extendedCount === 5, extendedCount };
+}
+
+function stopCameraHandGestureLoop() {
+  if (gestureRafId) {
+    cancelAnimationFrame(gestureRafId);
+    gestureRafId = null;
+  }
+  gestureHoldStartMs = 0;
+  gestureMissedFrames = 0;
+  syncCameraGridAndTimerUI();
+}
+
+async function startCameraHandGestureLoop() {
+  if (!camGestureEnabled || !webcamStream) {
+    stopCameraHandGestureLoop();
+    return;
+  }
+  syncCameraGridAndTimerUI();
+  updateGestureHud('⏳', 'Đang tải AI nhận diện bàn tay...', 0);
+
+  let detector;
+  try {
+    detector = await ensureHandLandmarkerLoaded();
+  } catch (err) {
+    console.warn('HandLandmarker load error:', err);
+    camGestureEnabled = false;
+    saveState(LOCKET_STORAGE_KEYS.camGesture, 'false');
+    stopCameraHandGestureLoop();
+    showToast('Không thể tải AI nhận diện cử chỉ tay (kiểm tra kết nối mạng).', 'error');
+    return;
+  }
+
+  if (!camGestureEnabled || !webcamStream) return;
+  if (gestureRafId) cancelAnimationFrame(gestureRafId);
+
+  const HOLD_REQUIRED_MS = 450;
+
+  const loop = (now) => {
+    if (!camGestureEnabled || !webcamStream) {
+      stopCameraHandGestureLoop();
+      return;
+    }
+
+    const video = document.getElementById('webcam-video');
+    const isPreviewOpen =
+      !document.getElementById('webcam-photo-preview-overlay')?.classList.contains('hidden') ||
+      !document.getElementById('webcam-recorded-preview-overlay')?.classList.contains('hidden');
+
+    if (
+      activeTab === 'post' &&
+      currentUploadMode === 'webcam' &&
+      !isPreviewOpen &&
+      !isCountdownActive &&
+      video &&
+      video.readyState >= 2 &&
+      video.videoWidth > 0 &&
+      (now - gestureLastDetectMs >= 85)
+    ) {
+      gestureLastDetectMs = now;
+      const inCooldown = Date.now() < gestureCooldownUntil;
+      const isRec = Boolean(mediaRecorder && mediaRecorder.state === 'recording');
+
+      if (inCooldown) {
+        gestureHoldStartMs = 0;
+        gestureMissedFrames = 0;
+        updateGestureHud('✓', isRec ? 'Đang quay... Giơ lại sau giây lát để dừng' : 'Đã kích hoạt!', 0);
+      } else {
+        let detectedFive = false;
+        let detectedCount = 0;
+        try {
+          const result = detector.detectForVideo(video, performance.now());
+          const firstHand = result && Array.isArray(result.landmarks) ? result.landmarks[0] : null;
+          if (firstHand) {
+            const check = isOpenFiveFingerPalm(firstHand);
+            detectedFive = check.isFiveFingers;
+            detectedCount = check.extendedCount;
+          }
+        } catch (_) {}
+
+        if (detectedFive) {
+          gestureMissedFrames = 0;
+          if (!gestureHoldStartMs) gestureHoldStartMs = Date.now();
+          const elapsed = Date.now() - gestureHoldStartMs;
+          const pct = Math.min(100, Math.round((elapsed / HOLD_REQUIRED_MS) * 100));
+
+          if (elapsed >= HOLD_REQUIRED_MS) {
+            gestureHoldStartMs = 0;
+            gestureCooldownUntil = Date.now() + 3800;
+            updateGestureHud('✓', isRec ? 'Đang dừng quay...' : (webcamMode === 'video' ? 'Bắt đầu quay!' : 'Chụp ảnh!'), 100);
+            try { navigator.vibrate?.(18); } catch (_) {}
+            if (webcamMode === 'video') {
+              toggleWebcamRecording();
+            } else {
+              triggerPhotoShutterAction();
+            }
+          } else {
+            updateGestureHud('✋', isRec ? 'Giữ yên 5 ngón để DỪNG...' : 'Giữ yên 5 ngón tay...', pct);
+          }
+        } else {
+          gestureMissedFrames++;
+          if (gestureMissedFrames > 2) {
+            gestureHoldStartMs = 0;
+            const idleLabel = isRec
+              ? 'Giơ 5 ngón tay để dừng quay'
+              : (webcamMode === 'video'
+                  ? 'Giơ 5 ngón tay để bắt đầu quay'
+                  : 'Giơ 5 ngón tay để chụp ảnh');
+            updateGestureHud('🖐', detectedCount > 0 && detectedCount < 5 ? `Thấy ${detectedCount}/5 ngón — xòe đủ 5 ngón` : idleLabel, 0);
+          }
+        }
+      }
+    } else if (isPreviewOpen || isCountdownActive) {
+      gestureHoldStartMs = 0;
+      gestureMissedFrames = 0;
+    }
+
+    gestureRafId = requestAnimationFrame(loop);
+  };
+
+  gestureRafId = requestAnimationFrame(loop);
+}
+
+async function toggleCameraHandGesture() {
+  camGestureEnabled = !camGestureEnabled;
+  saveState(LOCKET_STORAGE_KEYS.camGesture, camGestureEnabled ? 'true' : 'false');
+  syncCameraGridAndTimerUI();
+  try { navigator.vibrate?.(12); } catch (_) {}
+
+  if (camGestureEnabled) {
+    showToast('Đã bật nhận diện giơ bàn tay 5 ngón 🖐', 'info');
+    if (webcamStream) {
+      await startCameraHandGestureLoop();
+    }
+  } else {
+    stopCameraHandGestureLoop();
+    showToast('Đã tắt nhận diện cử chỉ tay', 'info');
+  }
 }
 
 function toggleCameraGrid() {
@@ -2378,6 +2628,9 @@ async function startWebcam(overrideDeviceId = null) {
     syncZoomAvailabilityUI();
     isStartingWebcam = false;
     syncWebcamFlashState();
+    if (camGestureEnabled && webcamStream) {
+      startCameraHandGestureLoop();
+    }
   }
 }
 
@@ -2715,6 +2968,7 @@ async function flipWebcam() {
 function stopWebcam() {
   disableScreenFlash();
   cancelCameraCountdown();
+  stopCameraHandGestureLoop();
   if (hwZoomTimer) {
     clearTimeout(hwZoomTimer);
     hwZoomTimer = null;

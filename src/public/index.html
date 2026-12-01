@@ -380,6 +380,17 @@
                 <span id="webcam-record-timer" class="text-[11px] font-mono font-bold text-white tracking-wider">00:00 / 00:30</span>
               </div>
 
+              <!-- Top-Center Hand Gesture Status HUD -->
+              <div id="webcam-gesture-hud" class="hidden pointer-events-none absolute top-3.5 left-1/2 -translate-x-1/2 z-30 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-amber-400/40 text-white shadow-lg flex flex-col items-center gap-1 max-w-[66%] transition-all duration-200">
+                <div class="flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap">
+                  <span id="webcam-gesture-hud-icon">🖐</span>
+                  <span id="webcam-gesture-hud-text" class="truncate">Giơ 5 ngón tay để chụp</span>
+                </div>
+                <div id="webcam-gesture-progress-wrap" class="hidden w-full h-1 rounded-full bg-white/20 overflow-hidden">
+                  <div id="webcam-gesture-progress-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-75" style="width: 0%;"></div>
+                </div>
+              </div>
+
               <!-- Top-Right Zoom Badge (Cycles presets; viewfinder also supports pinch-to-zoom) -->
               <button type="button" onclick="cycleWebcamZoom()" id="btn-webcam-zoom" title="Chạm đổi mức zoom hoặc dùng 2 ngón tay / con lăn để zoom tùy ý (0.5x - 3x)" class="absolute top-3.5 right-3.5 z-30 px-3 h-10 min-w-[46px] rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-xl border border-white/40 text-white text-xs font-extrabold shadow-[0_8px_20px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.4)] flex items-center justify-center transition active:scale-90">
                 <span id="webcam-zoom-label">1x</span>
@@ -498,6 +509,10 @@
               <button type="button" onclick="toggleCameraTimerPanel()" id="btn-cam-timer" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Hẹn giờ đếm ngược chụp / quay">
                 <i data-lucide="timer" class="w-3.5 h-3.5 text-amber-400"></i>
                 <span id="webcam-timer-label">Hẹn giờ</span>
+              </button>
+              <button type="button" onclick="toggleCameraHandGesture()" id="btn-cam-gesture" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Giơ bàn tay 5 ngón để chụp ảnh hoặc bắt đầu/dừng quay">
+                <i data-lucide="hand" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Giơ 5 ngón</span>
               </button>
               <button type="button" onclick="resetWebcamTransform()" id="btn-cam-reset-transform" class="hidden px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-rose-300 hover:text-rose-200 hover:bg-rose-500/20 flex items-center gap-1 transition" title="Đưa về góc mặc định">
                 <i data-lucide="x" class="w-3 h-3"></i>
