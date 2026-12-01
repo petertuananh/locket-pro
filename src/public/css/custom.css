@@ -321,30 +321,148 @@ body {
   z-index: 20;
 }
 
-/* Shimmer animation */
+/* Shimmer animation & Liquid Glass Skeletons */
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
 
 .skeleton-loading {
-  background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0.04) 22%,
+    rgba(255, 255, 255, 0.13) 45%,
+    rgba(251, 191, 36, 0.08) 52%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 220% 100%;
+  animation: shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.skeleton-glass-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.07) 0%, rgba(16, 20, 30, 0.48) 100%);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 14px 34px -10px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* iOS 26 Liquid Glass Sliding Pill Indicator */
+.liquid-has-indicator > button,
+.liquid-has-indicator > a {
+  position: relative;
+  z-index: 1;
+}
+
+.liquid-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 9999px;
+  transition:
+    transform 0.44s cubic-bezier(0.28, 1.24, 0.44, 1),
+    width 0.36s cubic-bezier(0.28, 1.16, 0.44, 1),
+    height 0.36s cubic-bezier(0.28, 1.16, 0.44, 1),
+    opacity 0.2s ease,
+    filter 0.24s ease;
+  will-change: transform, width, height;
+}
+
+.liquid-indicator-amber {
+  background: linear-gradient(145deg, rgba(253, 224, 71, 0.96) 0%, rgba(245, 158, 11, 0.9) 100%);
+  border: 1px solid rgba(255, 248, 220, 0.72);
+  box-shadow:
+    0 6px 20px -3px rgba(245, 158, 11, 0.52),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
+    inset 0 -1px 1px rgba(180, 83, 9, 0.35);
+}
+
+.liquid-indicator-mobile {
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.25) 0%, rgba(245, 158, 11, 0.22) 100%);
+  backdrop-filter: blur(22px) saturate(200%);
+  -webkit-backdrop-filter: blur(22px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    0 8px 22px -4px rgba(245, 158, 11, 0.32),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.58),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.10);
+}
+
+.liquid-indicator.is-gliding {
+  filter: brightness(1.12);
+  box-shadow:
+    0 10px 28px -2px rgba(251, 191, 36, 0.58),
+    inset 0 2px 2px rgba(255, 255, 255, 0.9),
+    0 0 16px rgba(255, 255, 255, 0.28);
+}
+
+/* Text color helpers when indicator provides background */
+.liquid-text-active {
+  color: #090B0E !important;
+  font-weight: 700 !important;
+}
+
+.liquid-text-active i,
+.liquid-text-active svg {
+  color: #090B0E !important;
+}
+
+.liquid-mobile-text-active {
+  color: #FBBF24 !important;
+  font-weight: 700 !important;
 }
 
 /* Tab transition animations for native feel */
 .tab-section:not(.hidden) {
-  animation: tabFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: tabFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tab-section.tab-enter-right {
+  animation: tabSlideFromRight 0.32s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.tab-section.tab-enter-left {
+  animation: tabSlideFromLeft 0.32s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 @keyframes tabFadeIn {
   from {
-    opacity: 0.55;
+    opacity: 0.5;
     transform: translateY(6px) scale(0.992);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tabSlideFromRight {
+  from {
+    opacity: 0.35;
+    transform: translateX(26px) scale(0.985);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes tabSlideFromLeft {
+  from {
+    opacity: 0.35;
+    transform: translateX(-26px) scale(0.985);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0);
   }
 }

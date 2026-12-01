@@ -141,28 +141,28 @@
       </a>
 
       <!-- Navigation Tabs (Desktop - Liquid Glass Segmented Bar) -->
-      <nav class="hidden md:flex items-center gap-1 p-1 rounded-full liquid-segment">
-        <button onclick="switchTab('post')" id="tab-btn-post" class="nav-tab px-4 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap liquid-pill-active">
+      <nav id="desktop-nav-tabs" class="hidden md:flex items-center gap-1 p-1 rounded-full liquid-segment">
+        <button onclick="switchTab('post')" id="tab-btn-post" class="nav-tab px-4 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap liquid-text-active">
           <i data-lucide="camera" class="w-4 h-4"></i>
           <span>Camera</span>
         </button>
 
-        <button onclick="switchTab('feed')" id="tab-btn-feed" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('feed')" id="tab-btn-feed" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="newspaper" class="w-4 h-4 text-amber-400"></i>
           <span>Bảng tin</span>
         </button>
 
-        <button onclick="switchTab('friends')" id="tab-btn-friends" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('friends')" id="tab-btn-friends" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
           <span>Bạn bè</span>
         </button>
 
-        <button onclick="switchTab('chat')" id="tab-btn-chat" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('chat')" id="tab-btn-chat" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i>
           <span>Trò chuyện</span>
         </button>
 
-        <button onclick="switchTab('profile')" id="tab-btn-profile" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('profile')" id="tab-btn-profile" class="nav-tab px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="sliders" class="w-4 h-4 text-amber-400"></i>
           <span>Cài đặt</span>
         </button>
@@ -203,16 +203,16 @@
       
       <!-- Feed Filter Sub-Tabs -->
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-1.5 p-1 rounded-full liquid-segment overflow-x-auto max-w-full">
-          <button onclick="changeFeedFilter('recent')" id="feed-sub-recent" class="px-4 py-2 rounded-full text-xs font-bold liquid-pill-active transition flex items-center gap-1.5 whitespace-nowrap">
+        <div id="feed-subtabs-bar" class="flex items-center gap-1.5 p-1 rounded-full liquid-segment overflow-x-auto max-w-full">
+          <button onclick="changeFeedFilter('recent')" id="feed-sub-recent" class="px-4 py-2 rounded-full text-xs font-bold liquid-text-active transition flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="users" class="w-3.5 h-3.5"></i>
             <span>Bạn bè đăng gần đây</span>
           </button>
-          <button onclick="changeFeedFilter('my')" id="feed-sub-my" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
+          <button onclick="changeFeedFilter('my')" id="feed-sub-my" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="user" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>Khoảnh khắc của tui</span>
           </button>
-          <button onclick="changeFeedFilter('rollcall')" id="feed-sub-rollcall" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap">
+          <button onclick="changeFeedFilter('rollcall')" id="feed-sub-rollcall" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>Rollcall tuần này</span>
           </button>
@@ -226,10 +226,71 @@
 
       <!-- Feed Moments Container -->
       <div id="feed-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <!-- Feed moments will be injected dynamically -->
-        <div class="col-span-full py-16 text-center text-gray-500 flex flex-col items-center justify-center gap-3">
-          <div class="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-          <p class="text-sm">Đang tải bảng tin khoảnh khắc Locket...</p>
+        <!-- Skeleton Loader Cards rendered until feed loads -->
+        <div class="skeleton-glass-card rounded-[30px] overflow-hidden flex flex-col">
+          <div class="p-3.5 flex items-center gap-2.5 border-b border-white/[0.06]">
+            <div class="w-8 h-8 rounded-full skeleton-loading shrink-0"></div>
+            <div class="flex-1 space-y-1.5">
+              <div class="h-3 w-24 rounded-full skeleton-loading"></div>
+              <div class="h-2.5 w-16 rounded-full skeleton-loading"></div>
+            </div>
+          </div>
+          <div class="aspect-square w-full skeleton-loading relative">
+            <div class="absolute bottom-3 left-1/2 -translate-x-1/2 h-7 w-28 rounded-full bg-black/30 skeleton-loading"></div>
+          </div>
+          <div class="p-3 flex items-center justify-between border-b border-white/[0.06]">
+            <div class="h-7 w-32 rounded-full skeleton-loading"></div>
+            <div class="h-7 w-20 rounded-full skeleton-loading"></div>
+          </div>
+          <div class="p-2.5 flex items-center justify-around">
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+          </div>
+        </div>
+        <div class="skeleton-glass-card rounded-[30px] overflow-hidden flex flex-col hidden md:flex">
+          <div class="p-3.5 flex items-center gap-2.5 border-b border-white/[0.06]">
+            <div class="w-8 h-8 rounded-full skeleton-loading shrink-0"></div>
+            <div class="flex-1 space-y-1.5">
+              <div class="h-3 w-28 rounded-full skeleton-loading"></div>
+              <div class="h-2.5 w-14 rounded-full skeleton-loading"></div>
+            </div>
+          </div>
+          <div class="aspect-square w-full skeleton-loading"></div>
+          <div class="p-3 flex items-center justify-between border-b border-white/[0.06]">
+            <div class="h-7 w-32 rounded-full skeleton-loading"></div>
+            <div class="h-7 w-20 rounded-full skeleton-loading"></div>
+          </div>
+          <div class="p-2.5 flex items-center justify-around">
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+          </div>
+        </div>
+        <div class="skeleton-glass-card rounded-[30px] overflow-hidden flex flex-col hidden lg:flex">
+          <div class="p-3.5 flex items-center gap-2.5 border-b border-white/[0.06]">
+            <div class="w-8 h-8 rounded-full skeleton-loading shrink-0"></div>
+            <div class="flex-1 space-y-1.5">
+              <div class="h-3 w-24 rounded-full skeleton-loading"></div>
+              <div class="h-2.5 w-16 rounded-full skeleton-loading"></div>
+            </div>
+          </div>
+          <div class="aspect-square w-full skeleton-loading"></div>
+          <div class="p-3 flex items-center justify-between border-b border-white/[0.06]">
+            <div class="h-7 w-32 rounded-full skeleton-loading"></div>
+            <div class="h-7 w-20 rounded-full skeleton-loading"></div>
+          </div>
+          <div class="p-2.5 flex items-center justify-around">
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+            <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+          </div>
         </div>
       </div>
 
@@ -254,8 +315,8 @@
               </h3>
               
               <!-- Toggle Webcam / File -->
-              <div class="flex items-center gap-1 p-1 rounded-full liquid-segment">
-                <button onclick="setUploadMode('webcam')" id="upload-mode-webcam" class="px-3.5 py-1.5 rounded-full text-xs font-bold liquid-pill-active transition">Camera</button>
+              <div id="upload-mode-bar" class="flex items-center gap-1 p-1 rounded-full liquid-segment">
+                <button onclick="setUploadMode('webcam')" id="upload-mode-webcam" class="px-3.5 py-1.5 rounded-full text-xs font-bold liquid-text-active transition">Camera</button>
                 <button onclick="setUploadMode('file')" id="upload-mode-file" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition">Tải file</button>
               </div>
             </div>
@@ -277,8 +338,8 @@
             <div id="webcam-zone" class="space-y-3.5">
               <!-- Mode selector: Photo / Video (Liquid Glass Segmented Pill) -->
               <div class="flex items-center justify-center gap-2">
-                <div class="inline-flex p-1 rounded-full liquid-segment">
-                  <button type="button" onclick="setWebcamMode('photo')" id="webcam-mode-photo" class="px-4 py-1.5 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1.5 transition">
+                <div id="webcam-mode-bar" class="inline-flex p-1 rounded-full liquid-segment">
+                  <button type="button" onclick="setWebcamMode('photo')" id="webcam-mode-photo" class="px-4 py-1.5 rounded-full text-xs font-bold liquid-text-active flex items-center gap-1.5 transition">
                     <i data-lucide="camera" class="w-3.5 h-3.5"></i>
                     <span>Chụp ảnh</span>
                   </button>
@@ -627,12 +688,12 @@
       </div>
 
       <!-- Friend Sub-tabs (Liquid Glass Segmented Control) -->
-      <div class="inline-flex items-center gap-1.5 p-1 rounded-full liquid-segment text-xs font-bold">
-        <button onclick="switchFriendSubtab('list')" id="friends-subtab-list" class="px-4 py-2 rounded-full liquid-pill-active flex items-center gap-1.5 transition">
+      <div id="friends-subtabs-bar" class="inline-flex items-center gap-1.5 p-1 rounded-full liquid-segment text-xs font-bold">
+        <button onclick="switchFriendSubtab('list')" id="friends-subtab-list" class="px-4 py-2 rounded-full liquid-text-active flex items-center gap-1.5 transition">
           <i data-lucide="users" class="w-3.5 h-3.5"></i>
           <span>Bạn bè Locket (<span id="friends-count">0</span>)</span>
         </button>
-        <button onclick="switchFriendSubtab('requests')" id="friends-subtab-requests" class="px-4 py-2 rounded-full text-gray-300 hover:text-white hover:bg-white/[0.08] flex items-center gap-1.5 transition">
+        <button onclick="switchFriendSubtab('requests')" id="friends-subtab-requests" class="px-4 py-2 rounded-full text-gray-300 hover:text-white flex items-center gap-1.5 transition">
           <i data-lucide="inbox" class="w-3.5 h-3.5"></i>
           <span>Lời mời kết bạn (<span id="requests-count">0</span>)</span>
         </button>
@@ -1049,8 +1110,8 @@
       </div>
 
       <!-- Segment Tabs Switcher: Viewers vs Reactions -->
-      <div class="flex items-center gap-1.5 p-1 liquid-segment rounded-full">
-        <button id="tab-btn-modal-viewers" onclick="switchViewersModalTab('viewers')" class="flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 liquid-pill-active">
+      <div id="viewers-modal-tabs-bar" class="flex items-center gap-1.5 p-1 liquid-segment rounded-full">
+        <button id="tab-btn-modal-viewers" onclick="switchViewersModalTab('viewers')" class="flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 liquid-text-active">
           <i data-lucide="eye" class="w-3.5 h-3.5"></i>
           <span id="label-count-viewers">Người xem (0)</span>
         </button>
@@ -1137,8 +1198,8 @@
 
         <div class="flex items-center gap-2">
           <!-- View Mode Switcher -->
-          <div class="flex items-center p-1 rounded-full liquid-segment">
-            <button id="btn-fm-view-grid" onclick="setFriendMomentsViewMode('grid')" class="px-3 py-1 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1 transition" title="Xem dạng lưới thu nhỏ">
+          <div id="fm-viewmode-bar" class="flex items-center p-1 rounded-full liquid-segment">
+            <button id="btn-fm-view-grid" onclick="setFriendMomentsViewMode('grid')" class="px-3 py-1 rounded-full text-xs font-bold liquid-text-active flex items-center gap-1 transition" title="Xem dạng lưới thu nhỏ">
               <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
               <span class="hidden sm:inline">Lưới</span>
             </button>
@@ -1533,8 +1594,8 @@
   </div>
 
   <!-- Mobile Floating Bottom Navigation Bar (iOS 26 Liquid Glass Capsule Dock) -->
-  <nav class="md:hidden fixed bottom-3 left-3 right-3 z-40 liquid-glass-bar rounded-[30px] px-2 py-1.5 flex items-center justify-around">
-    <button onclick="switchTab('post')" class="mobile-nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-[22px] text-[10px] font-bold liquid-mobile-active transition" data-tab="post">
+  <nav id="mobile-nav-dock" class="md:hidden fixed bottom-3 left-3 right-3 z-40 liquid-glass-bar rounded-[30px] px-2 py-1.5 flex items-center justify-around">
+    <button onclick="switchTab('post')" class="mobile-nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-[22px] text-[10px] font-bold liquid-mobile-text-active transition" data-tab="post">
       <i data-lucide="camera" class="w-5 h-5"></i>
       <span>Camera</span>
     </button>

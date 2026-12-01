@@ -1,26 +1,56 @@
 // Locket Pro - Main Client Application Logic
 // Developed with locket.js SDK by hmkk69
 
+const LOCKET_STORAGE_KEYS = {
+  activeTab: 'locket_active_tab',
+  feedFilter: 'locket_feed_filter',
+  uploadMode: 'locket_upload_mode',
+  webcamMode: 'locket_webcam_mode',
+  friendsSubtab: 'locket_friends_subtab',
+  presetCategory: 'locket_preset_category',
+  activeChatPeer: 'locket_active_chat_peer'
+};
+const VALID_TABS = ['post', 'feed', 'friends', 'chat', 'profile'];
+
+function getSavedState(key, fallback, allowedValues = null) {
+  try {
+    const val = localStorage.getItem(key);
+    if (!val) return fallback;
+    if (allowedValues && !allowedValues.includes(val)) return fallback;
+    return val;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function saveState(key, val) {
+  try {
+    if (val === null || val === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, String(val));
+  } catch (_) {}
+}
+
 let currentUser = null;
 let activeLocketAccount = null;
 let allAccounts = [];
 let allPresets = {};
 let allCategories = [];
 let selectedPresetKey = 'standard';
-let activeCategory = 'all';
-let currentFeedFilter = 'recent';
+let activeCategory = getSavedState(LOCKET_STORAGE_KEYS.presetCategory, 'all');
+let currentFeedFilter = getSavedState(LOCKET_STORAGE_KEYS.feedFilter, 'recent', ['recent', 'my', 'rollcall']);
 let selectedFile = null;
 let webcamStream = null;
-let activePeerUid = null;
+let activePeerUid = getSavedState(LOCKET_STORAGE_KEYS.activeChatPeer, null);
 let activePeerDetails = null;
 let allConversations = [];
 let chatPollInterval = null;
 let isSilentRefreshing = false;
-let activeTab = 'post';
-let currentUploadMode = 'webcam';
+let activeTab = getSavedState(LOCKET_STORAGE_KEYS.activeTab, 'post', VALID_TABS);
+let currentUploadMode = getSavedState(LOCKET_STORAGE_KEYS.uploadMode, 'webcam', ['webcam', 'file']);
+let currentFriendsSubtab = getSavedState(LOCKET_STORAGE_KEYS.friendsSubtab, 'list', ['list', 'requests']);
 let socket = null;
 let currentFacingMode = 'user';
-let webcamMode = 'photo'; // 'photo' | 'video'
+let webcamMode = getSavedState(LOCKET_STORAGE_KEYS.webcamMode, 'photo', ['photo', 'video']); // 'photo' | 'video'
 let mediaRecorder = null;
 let recordedChunks = [];
 let recordingTimer = null;
@@ -65,8 +95,17 @@ function updateLocketTabsVisibility(hasAccount) {
   }
 
   if (!hasAccount) {
-    switchTab('profile');
+    switchTab('profile', { persist: false });
   }
+}
+
+// Khôi phục giao diện tab/phần đang mở từ localStorage ngay khi DOM sẵn sàng (tránh nháy tab khác)
+function restoreVisualStateBeforeAuth() {
+  applyTabVisualClasses(activeTab, true, null);
+  applyFeedFilterVisual(currentFeedFilter, true);
+  applyUploadModeVisual(currentUploadMode, true);
+  applyWebcamModeVisual(webcamMode, true);
+  applyFriendsSubtabVisual(currentFriendsSubtab, true);
 }
 
 // ================= 1. AUTHENTICATION & INITIALIZATION =================
@@ -89,6 +128,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
+  // Khôi phục vị trí tab & sub-tab đã lưu ngay lập tức
+  restoreVisualStateBeforeAuth();
+  window.addEventListener('resize', () => syncAllLiquidIndicators(true));
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => syncAllLiquidIndicators(true));
+  }
+
   // Khởi tạo Socket.io
   try {
     socket = io();
@@ -105,9 +151,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   await checkAuthAndLoadUser();
   await loadPresets();
   if (activeLocketAccount) {
-    // Mặc định mở Camera chụp/quay ngay như app Locket gốc
-    switchTab('post');
-    loadFeed();
+    // Khôi phục đúng tab & sub-section đang mở trước khi reload (mặc định mở Camera nếu chưa từng lưu)
+    const targetTab = getSavedState(LOCKET_STORAGE_KEYS.activeTab, 'post', VALID_TABS);
+    switchTab(targetTab, { persist: false, forceReload: true, immediateIndicator: true });
+    if (targetTab !== 'feed') {
+      loadFeed();
+    }
   }
   initMobileSwipeGestures();
   lucide.createIcons();
@@ -390,54 +439,162 @@ function closeAddAccountModal() {
   document.getElementById('modal-add-account').classList.remove('flex');
 }
 
-// ================= 3. TAB NAVIGATION =================
-function switchTab(tabId) {
-  if (!activeLocketAccount && tabId !== 'profile') {
-    tabId = 'profile';
+// ================= 3. TAB NAVIGATION & iOS 26 LIQUID GLASS SLIDING INDICATOR =================
+function moveLiquidIndicator(barOrId, targetBtn, variant = 'amber', immediate = false) {
+  const bar = typeof barOrId === 'string' ? document.getElementById(barOrId) : barOrId;
+  if (!bar || !targetBtn) return;
+
+  if (getComputedStyle(bar).position === 'static') {
+    bar.style.position = 'relative';
   }
-  document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+  bar.classList.add('liquid-has-indicator');
+
+  let indicator = bar.querySelector(':scope > .liquid-indicator');
+  if (!indicator) {
+    indicator = document.createElement('span');
+    indicator.className = `liquid-indicator liquid-indicator-${variant}`;
+    indicator.setAttribute('aria-hidden', 'true');
+    bar.insertBefore(indicator, bar.firstChild);
+  }
+
+  const applyPos = () => {
+    const w = targetBtn.offsetWidth;
+    const h = targetBtn.offsetHeight;
+    if (!w || !h) {
+      indicator.style.opacity = '0';
+      return;
+    }
+    const x = targetBtn.offsetLeft;
+    const y = targetBtn.offsetTop;
+
+    if (immediate) {
+      const prevTransition = indicator.style.transition;
+      indicator.style.transition = 'none';
+      indicator.style.width = `${w}px`;
+      indicator.style.height = `${h}px`;
+      indicator.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      indicator.style.opacity = '1';
+      void indicator.offsetWidth;
+      indicator.style.transition = prevTransition || '';
+    } else {
+      indicator.classList.add('is-gliding');
+      indicator.style.width = `${w}px`;
+      indicator.style.height = `${h}px`;
+      indicator.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      indicator.style.opacity = '1';
+      clearTimeout(indicator._glideTimer);
+      indicator._glideTimer = setTimeout(() => {
+        indicator.classList.remove('is-gliding');
+      }, 280);
+    }
+  };
+
+  requestAnimationFrame(applyPos);
+}
+
+function syncAllLiquidIndicators(immediate = true) {
+  const activeDesktopBtn = document.getElementById(`tab-btn-${activeTab}`);
+  if (activeDesktopBtn) moveLiquidIndicator('desktop-nav-tabs', activeDesktopBtn, 'amber', immediate);
+
+  const activeMobileBtn = document.querySelector(`.mobile-nav-tab[data-tab="${activeTab}"]`);
+  if (activeMobileBtn) moveLiquidIndicator('mobile-nav-dock', activeMobileBtn, 'mobile', immediate);
+
+  const activeFeedBtn = document.getElementById(`feed-sub-${currentFeedFilter}`);
+  if (activeFeedBtn) moveLiquidIndicator('feed-subtabs-bar', activeFeedBtn, 'amber', immediate);
+
+  const activeUploadBtn = document.getElementById(`upload-mode-${currentUploadMode}`);
+  if (activeUploadBtn) moveLiquidIndicator('upload-mode-bar', activeUploadBtn, 'amber', immediate);
+
+  const activeWebcamBtn = document.getElementById(`webcam-mode-${webcamMode}`);
+  if (activeWebcamBtn) moveLiquidIndicator('webcam-mode-bar', activeWebcamBtn, 'amber', immediate);
+
+  const activeFriendBtn = document.getElementById(`friends-subtab-${currentFriendsSubtab}`);
+  if (activeFriendBtn) moveLiquidIndicator('friends-subtabs-bar', activeFriendBtn, 'amber', immediate);
+}
+
+function applyTabVisualClasses(tabId, immediate = false, direction = null) {
+  document.querySelectorAll('.tab-section').forEach(sec => {
+    sec.classList.add('hidden');
+    sec.classList.remove('tab-enter-left', 'tab-enter-right');
+  });
+
   document.querySelectorAll('.nav-tab').forEach(btn => {
-    btn.classList.remove('liquid-pill-active', 'bg-amber-500', 'text-black', 'shadow-lg', 'shadow-amber-500/20', 'font-bold');
+    btn.classList.remove('liquid-pill-active', 'liquid-text-active', 'bg-amber-500', 'text-black', 'shadow-lg', 'shadow-amber-500/20', 'font-bold');
     btn.classList.add('text-gray-300', 'font-semibold');
   });
 
   const activeBtn = document.getElementById(`tab-btn-${tabId}`);
   if (activeBtn) {
-    activeBtn.classList.add('liquid-pill-active', 'font-bold');
+    activeBtn.classList.add('liquid-text-active', 'font-bold');
     activeBtn.classList.remove('text-gray-300', 'font-semibold');
+    moveLiquidIndicator('desktop-nav-tabs', activeBtn, 'amber', immediate);
   }
 
-  // Update mobile bottom nav tabs (iOS 26 Floating Liquid Glass)
+  let activeMobileBtn = null;
   document.querySelectorAll('.mobile-nav-tab').forEach(btn => {
     if (btn.dataset.tab === tabId) {
-      btn.classList.add('liquid-mobile-active', 'font-bold');
-      btn.classList.remove('text-gray-300', 'text-gray-400', 'font-semibold');
+      btn.classList.add('liquid-mobile-text-active', 'font-bold');
+      btn.classList.remove('text-gray-300', 'text-gray-400', 'font-semibold', 'liquid-mobile-active');
+      activeMobileBtn = btn;
     } else {
-      btn.classList.remove('liquid-mobile-active', 'text-amber-400', 'font-bold');
+      btn.classList.remove('liquid-mobile-active', 'liquid-mobile-text-active', 'text-amber-400', 'font-bold');
       btn.classList.add('text-gray-300', 'font-semibold');
     }
   });
+  if (activeMobileBtn) {
+    moveLiquidIndicator('mobile-nav-dock', activeMobileBtn, 'mobile', immediate);
+  }
 
   const activeSec = document.getElementById(`section-${tabId}`);
   if (activeSec) {
+    if (direction === 'right') activeSec.classList.add('tab-enter-right');
+    else if (direction === 'left') activeSec.classList.add('tab-enter-left');
     activeSec.classList.remove('hidden');
   }
+}
 
+function switchTab(tabId, options = {}) {
+  const { persist = true, forceReload = false, immediateIndicator = false } = options;
+  if (!VALID_TABS.includes(tabId)) tabId = 'post';
+
+  if (!activeLocketAccount && tabId !== 'profile') {
+    tabId = 'profile';
+  }
+
+  const prevIdx = VALID_TABS.indexOf(activeTab);
+  const nextIdx = VALID_TABS.indexOf(tabId);
+  const direction = (!immediateIndicator && prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx)
+    ? (nextIdx > prevIdx ? 'right' : 'left')
+    : null;
+
+  lucide.createIcons();
+  applyTabVisualClasses(tabId, immediateIndicator, direction);
   activeTab = tabId;
 
+  if (persist && (activeLocketAccount || tabId === 'profile')) {
+    saveState(LOCKET_STORAGE_KEYS.activeTab, tabId);
+  }
+
   // Khởi tạo tác vụ riêng cho tab
-  if (tabId === 'friends') loadFriends();
+  if (tabId === 'friends') {
+    switchFriendSubtab(currentFriendsSubtab, { persist: false, immediateIndicator: true });
+  }
   if (tabId === 'chat') {
     loadConversations();
     startChatPolling();
   } else {
     stopChatPolling();
   }
-  if (tabId === 'feed') loadFeed();
+  if (tabId === 'feed') {
+    applyFeedFilterVisual(currentFeedFilter, true);
+    loadFeed();
+  }
 
   // Tự động bật Camera khi vào tab Camera / Đăng ảnh; dừng webcam khi rời khỏi để tiết kiệm pin
   if (tabId === 'post') {
-    if (currentUploadMode === 'webcam' && !webcamStream) {
+    applyUploadModeVisual(currentUploadMode, true);
+    applyWebcamModeVisual(webcamMode, true);
+    if (currentUploadMode === 'webcam' && (!webcamStream || forceReload)) {
       startWebcam();
     }
   } else if (webcamStream) {
@@ -523,28 +680,128 @@ function initMobileSwipeGestures() {
   }, { passive: true });
 }
 
+// ================= 3.2 SKELETON LOADERS (iOS LIQUID GLASS SHIMMER) =================
+function renderFeedSkeleton(count = 6) {
+  return Array.from({ length: count }).map(() => `
+    <div class="skeleton-glass-card rounded-[30px] overflow-hidden flex flex-col">
+      <div class="p-3.5 flex items-center gap-2.5 border-b border-white/[0.06]">
+        <div class="w-8 h-8 rounded-full skeleton-loading shrink-0"></div>
+        <div class="flex-1 space-y-1.5">
+          <div class="h-3 w-28 rounded-full skeleton-loading"></div>
+          <div class="h-2.5 w-16 rounded-full skeleton-loading"></div>
+        </div>
+        <div class="h-5 w-14 rounded-full skeleton-loading"></div>
+      </div>
+      <div class="aspect-square w-full skeleton-loading relative">
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 h-7 w-28 rounded-full bg-black/30 skeleton-loading"></div>
+      </div>
+      <div class="p-3 flex items-center justify-between border-b border-white/[0.06] gap-2">
+        <div class="h-7 w-32 rounded-full skeleton-loading"></div>
+        <div class="h-7 w-20 rounded-full skeleton-loading"></div>
+      </div>
+      <div class="p-2.5 flex items-center justify-around">
+        <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+        <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+        <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+        <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+        <div class="w-6 h-6 rounded-full skeleton-loading"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderFriendsGridSkeleton(count = 8) {
+  return Array.from({ length: count }).map(() => `
+    <div class="skeleton-glass-card p-4 rounded-3xl flex flex-col justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-full skeleton-loading shrink-0"></div>
+        <div class="flex-1 space-y-2">
+          <div class="h-3 w-24 rounded-full skeleton-loading"></div>
+          <div class="h-2.5 w-16 rounded-full skeleton-loading"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-white/[0.06]">
+        <div class="h-7 rounded-xl skeleton-loading"></div>
+        <div class="h-7 rounded-xl skeleton-loading"></div>
+        <div class="h-7 rounded-xl skeleton-loading"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderConversationsSkeleton(count = 6) {
+  return Array.from({ length: count }).map(() => `
+    <div class="p-3 flex items-center gap-3">
+      <div class="w-10 h-10 rounded-full skeleton-loading shrink-0"></div>
+      <div class="flex-1 space-y-1.5">
+        <div class="h-3 w-28 rounded-full skeleton-loading"></div>
+        <div class="h-2.5 w-40 rounded-full skeleton-loading"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderChatMessagesSkeleton() {
+  return `
+    <div class="space-y-3 py-2">
+      <div class="flex justify-start"><div class="h-10 w-44 rounded-2xl skeleton-loading"></div></div>
+      <div class="flex justify-end"><div class="h-10 w-52 rounded-2xl skeleton-loading"></div></div>
+      <div class="flex justify-start"><div class="h-14 w-60 rounded-2xl skeleton-loading"></div></div>
+      <div class="flex justify-end"><div class="h-9 w-36 rounded-2xl skeleton-loading"></div></div>
+      <div class="flex justify-start"><div class="h-10 w-48 rounded-2xl skeleton-loading"></div></div>
+    </div>
+  `;
+}
+
+function renderUserRowsSkeleton(count = 5) {
+  return Array.from({ length: count }).map(() => `
+    <div class="p-2.5 rounded-2xl skeleton-glass-card flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 flex-1">
+        <div class="w-9 h-9 rounded-full skeleton-loading shrink-0"></div>
+        <div class="space-y-1.5 flex-1">
+          <div class="h-3 w-28 rounded-full skeleton-loading"></div>
+          <div class="h-2.5 w-20 rounded-full skeleton-loading"></div>
+        </div>
+      </div>
+      <div class="h-3 w-20 rounded-full skeleton-loading"></div>
+    </div>
+  `).join('');
+}
+
+function renderFriendMomentsSkeleton(viewMode = 'grid', count = 8) {
+  if (viewMode === 'cards') {
+    return renderFeedSkeleton(2);
+  }
+  return Array.from({ length: count }).map(() => `
+    <div class="aspect-square rounded-2xl skeleton-glass-card skeleton-loading"></div>
+  `).join('');
+}
+
 // ================= 4. TAB 1: BẢNG TIN (FEED) =================
-function changeFeedFilter(filter) {
-  currentFeedFilter = filter;
+function applyFeedFilterVisual(filter, immediate = false) {
   ['recent', 'my', 'rollcall'].forEach(f => {
     const btn = document.getElementById(`feed-sub-${f}`);
+    if (!btn) return;
     if (f === filter) {
-      btn.className = "px-4 py-2 rounded-full text-xs font-bold liquid-pill-active transition flex items-center gap-1.5 whitespace-nowrap";
+      btn.className = "px-4 py-2 rounded-full text-xs font-bold liquid-text-active transition flex items-center gap-1.5 whitespace-nowrap";
+      moveLiquidIndicator('feed-subtabs-bar', btn, 'amber', immediate);
     } else {
-      btn.className = "px-4 py-2 rounded-full text-xs font-semibold text-gray-300 hover:text-white hover:bg-white/[0.08] transition flex items-center gap-1.5 whitespace-nowrap";
+      btn.className = "px-4 py-2 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap";
     }
   });
+}
+
+function changeFeedFilter(filter, options = {}) {
+  const { persist = true, immediateIndicator = false } = options;
+  currentFeedFilter = filter;
+  if (persist) saveState(LOCKET_STORAGE_KEYS.feedFilter, filter);
+  applyFeedFilterVisual(filter, immediateIndicator);
   loadFeed();
 }
 
 async function loadFeed() {
   const container = document.getElementById('feed-container');
-  container.innerHTML = `
-    <div class="col-span-full py-16 text-center text-gray-500 flex flex-col items-center justify-center gap-3">
-      <div class="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-      <p class="text-sm">Đang tải bảng tin khoảnh khắc...</p>
-    </div>
-  `;
+  container.innerHTML = renderFeedSkeleton(6);
 
   let endpoint = '/api/locket/moments/feed';
   if (currentFeedFilter === 'my') endpoint = '/api/locket/moments/my';
@@ -777,14 +1034,10 @@ async function viewMomentViews(momentUid, authorUid = '') {
   if (lblViewers) lblViewers.textContent = 'Người xem (...)';
   if (lblReactions) lblReactions.textContent = 'Cảm xúc (...)';
 
-  content.innerHTML = `
-    <div class="py-12 text-center text-gray-400 text-xs flex flex-col items-center justify-center gap-2.5">
-      <div class="w-6 h-6 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-      <span>Đang tải thông tin người xem & tương tác...</span>
-    </div>
-  `;
+  content.innerHTML = renderUserRowsSkeleton(5);
   modal.classList.remove('hidden');
   modal.classList.add('flex');
+  switchViewersModalTab('viewers', true);
   lucide.createIcons();
 
   const url = authorUid 
@@ -822,21 +1075,23 @@ async function viewMomentViews(momentUid, authorUid = '') {
   }
 }
 
-function switchViewersModalTab(tab) {
+function switchViewersModalTab(tab, immediate = false) {
   currentMomentInteractions.activeSubTab = tab;
   const btnViewers = document.getElementById('tab-btn-modal-viewers');
   const btnReactions = document.getElementById('tab-btn-modal-reactions');
 
   if (tab === 'viewers') {
     if (btnViewers) {
-      btnViewers.className = "flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 liquid-pill-active";
+      btnViewers.className = "flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 liquid-text-active";
+      moveLiquidIndicator('viewers-modal-tabs-bar', btnViewers, 'amber', immediate);
     }
     if (btnReactions) {
       btnReactions.className = "flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 text-gray-300 hover:text-white";
     }
   } else {
     if (btnReactions) {
-      btnReactions.className = "flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 liquid-pill-active";
+      btnReactions.className = "flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 liquid-text-active";
+      moveLiquidIndicator('viewers-modal-tabs-bar', btnReactions, 'amber', immediate);
     }
     if (btnViewers) {
       btnViewers.className = "flex-1 py-1.5 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 text-gray-300 hover:text-white";
@@ -916,7 +1171,10 @@ async function loadPresets() {
     allPresets = res.data.presets;
     allCategories = res.data.categories || [];
     renderCategories();
-    renderPresets();
+    if (activeCategory && activeCategory !== 'all' && !allCategories.includes(activeCategory)) {
+      activeCategory = 'all';
+    }
+    selectCategory(activeCategory, false);
   }
 }
 
@@ -935,8 +1193,9 @@ function renderCategories() {
   container.innerHTML = html;
 }
 
-function selectCategory(cat) {
+function selectCategory(cat, persist = true) {
   activeCategory = cat;
+  if (persist) saveState(LOCKET_STORAGE_KEYS.presetCategory, cat);
   document.querySelectorAll('.cat-btn').forEach(btn => {
     btn.className = "cat-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-300 hover:text-white liquid-btn whitespace-nowrap";
   });
@@ -1146,24 +1405,40 @@ function updateLivePreview() {
 }
 
 // Media Upload & Webcam Handling
-function setUploadMode(mode) {
-  currentUploadMode = mode;
+function applyUploadModeVisual(mode, immediate = false) {
   const fileZone = document.getElementById('file-upload-zone');
   const webcamZone = document.getElementById('webcam-zone');
   const btnFile = document.getElementById('upload-mode-file');
   const btnWebcam = document.getElementById('upload-mode-webcam');
 
   if (mode === 'file') {
-    fileZone.classList.remove('hidden');
-    webcamZone.classList.add('hidden');
-    btnFile.className = "px-3.5 py-1.5 rounded-full text-xs font-bold liquid-pill-active transition";
-    btnWebcam.className = "px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition";
+    if (fileZone) fileZone.classList.remove('hidden');
+    if (webcamZone) webcamZone.classList.add('hidden');
+    if (btnFile) {
+      btnFile.className = "px-3.5 py-1.5 rounded-full text-xs font-bold liquid-text-active transition";
+      moveLiquidIndicator('upload-mode-bar', btnFile, 'amber', immediate);
+    }
+    if (btnWebcam) btnWebcam.className = "px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition";
+  } else {
+    if (fileZone) fileZone.classList.add('hidden');
+    if (webcamZone) webcamZone.classList.remove('hidden');
+    if (btnWebcam) {
+      btnWebcam.className = "px-3.5 py-1.5 rounded-full text-xs font-bold liquid-text-active transition";
+      moveLiquidIndicator('upload-mode-bar', btnWebcam, 'amber', immediate);
+    }
+    if (btnFile) btnFile.className = "px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition";
+  }
+}
+
+function setUploadMode(mode, options = {}) {
+  const { persist = true, immediateIndicator = false } = options;
+  currentUploadMode = mode;
+  if (persist) saveState(LOCKET_STORAGE_KEYS.uploadMode, mode);
+  applyUploadModeVisual(mode, immediateIndicator);
+
+  if (mode === 'file') {
     stopWebcam();
   } else {
-    fileZone.classList.add('hidden');
-    webcamZone.classList.remove('hidden');
-    btnWebcam.className = "px-3.5 py-1.5 rounded-full text-xs font-bold liquid-pill-active transition";
-    btnFile.className = "px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition";
     startWebcam();
   }
 }
@@ -1193,15 +1468,39 @@ function handleFileSelected(files) {
   }
 }
 
-function setWebcamMode(mode) {
-  if (webcamMode === mode) return;
-  webcamMode = mode;
-
+function applyWebcamModeVisual(mode, immediate = false) {
   const btnPhoto = document.getElementById('webcam-mode-photo');
   const btnVideo = document.getElementById('webcam-mode-video');
   const snapBtn = document.getElementById('btn-webcam-photo-snap');
   const recordBtn = document.getElementById('btn-webcam-video-record');
   const hint = document.getElementById('webcam-mode-hint');
+
+  if (mode === 'photo') {
+    if (btnPhoto) {
+      btnPhoto.className = "px-4 py-1.5 rounded-full text-xs font-bold liquid-text-active flex items-center gap-1.5 transition";
+      moveLiquidIndicator('webcam-mode-bar', btnPhoto, 'amber', immediate);
+    }
+    if (btnVideo) btnVideo.className = "px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition";
+    if (snapBtn) snapBtn.classList.remove('hidden');
+    if (recordBtn) recordBtn.classList.add('hidden');
+    if (hint) hint.textContent = 'Nhấn nút tròn giữa để chụp ảnh tức thì hoặc chuyển sang Quay video (tối đa 30s)';
+  } else {
+    if (btnVideo) {
+      btnVideo.className = "px-4 py-1.5 rounded-full text-xs font-bold liquid-text-active flex items-center gap-1.5 transition";
+      moveLiquidIndicator('webcam-mode-bar', btnVideo, 'amber', immediate);
+    }
+    if (btnPhoto) btnPhoto.className = "px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition";
+    if (snapBtn) snapBtn.classList.add('hidden');
+    if (recordBtn) recordBtn.classList.remove('hidden');
+    if (hint) hint.textContent = 'Nhấn nút đỏ giữa để quay clip ngắn (tối đa 30s) kèm âm thanh';
+  }
+}
+
+function setWebcamMode(mode, options = {}) {
+  const { persist = true, immediateIndicator = false } = options;
+  if (webcamMode === mode && persist) return;
+  webcamMode = mode;
+  if (persist) saveState(LOCKET_STORAGE_KEYS.webcamMode, mode);
 
   // Dừng quay nếu đang dở dang
   if (mediaRecorder && mediaRecorder.state === 'recording') {
@@ -1209,23 +1508,10 @@ function setWebcamMode(mode) {
   }
   retakeWebcamRecording();
 
-  if (mode === 'photo') {
-    if (btnPhoto) btnPhoto.className = "px-4 py-1.5 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1.5 transition";
-    if (btnVideo) btnVideo.className = "px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition";
-    if (snapBtn) snapBtn.classList.remove('hidden');
-    if (recordBtn) recordBtn.classList.add('hidden');
-    if (hint) hint.textContent = 'Nhấn nút tròn giữa để chụp ảnh tức thì hoặc chuyển sang Quay video (tối đa 30s)';
-  } else {
-    if (btnVideo) btnVideo.className = "px-4 py-1.5 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1.5 transition";
-    if (btnPhoto) btnPhoto.className = "px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition";
-    if (snapBtn) snapBtn.classList.add('hidden');
-    if (recordBtn) recordBtn.classList.remove('hidden');
-    if (hint) hint.textContent = 'Nhấn nút đỏ giữa để quay clip ngắn (tối đa 30s) kèm âm thanh';
-    
-    // Yêu cầu nạp micro nếu luồng hiện tại chưa có track audio
-    if (webcamStream && webcamStream.getAudioTracks().length === 0) {
-      startWebcam();
-    }
+  applyWebcamModeVisual(mode, immediateIndicator);
+
+  if (mode === 'video' && webcamStream && webcamStream.getAudioTracks().length === 0) {
+    startWebcam();
   }
   lucide.createIcons();
 }
@@ -1813,7 +2099,7 @@ async function submitMomentPost() {
 // ================= 6. TAB 3: BẠN BÈ & KẾT NỐI =================
 async function loadFriends() {
   const container = document.getElementById('friends-grid-container');
-  container.innerHTML = `<div class="col-span-full py-12 text-center text-gray-500 text-xs">Đang tải danh sách bạn bè...</div>`;
+  container.innerHTML = renderFriendsGridSkeleton(8);
 
   const res = await apiFetch('/api/locket/friends');
   if (!res || !res.success || !res.data) {
@@ -1985,30 +2271,47 @@ async function checkFriendshipStatus() {
   closeFriendInviteModal();
 }
 
-function switchFriendSubtab(tab) {
+function applyFriendsSubtabVisual(tab, immediate = false) {
   const listGrid = document.getElementById('friends-grid-container');
   const reqGrid = document.getElementById('requests-grid-container');
   const tabList = document.getElementById('friends-subtab-list');
   const tabReq = document.getElementById('friends-subtab-requests');
 
   if (tab === 'list') {
-    listGrid.classList.remove('hidden');
-    reqGrid.classList.add('hidden');
-    tabList.className = "px-4 py-2 rounded-full liquid-pill-active flex items-center gap-1.5 transition";
-    tabReq.className = "px-4 py-2 rounded-full text-gray-300 hover:text-white hover:bg-white/[0.08] flex items-center gap-1.5 transition";
+    if (listGrid) listGrid.classList.remove('hidden');
+    if (reqGrid) reqGrid.classList.add('hidden');
+    if (tabList) {
+      tabList.className = "px-4 py-2 rounded-full liquid-text-active flex items-center gap-1.5 transition";
+      moveLiquidIndicator('friends-subtabs-bar', tabList, 'amber', immediate);
+    }
+    if (tabReq) tabReq.className = "px-4 py-2 rounded-full text-gray-300 hover:text-white flex items-center gap-1.5 transition";
+  } else {
+    if (listGrid) listGrid.classList.add('hidden');
+    if (reqGrid) reqGrid.classList.remove('hidden');
+    if (tabReq) {
+      tabReq.className = "px-4 py-2 rounded-full liquid-text-active flex items-center gap-1.5 transition";
+      moveLiquidIndicator('friends-subtabs-bar', tabReq, 'amber', immediate);
+    }
+    if (tabList) tabList.className = "px-4 py-2 rounded-full text-gray-300 hover:text-white flex items-center gap-1.5 transition";
+  }
+}
+
+function switchFriendSubtab(tab, options = {}) {
+  const { persist = true, immediateIndicator = false } = options;
+  currentFriendsSubtab = tab;
+  if (persist) saveState(LOCKET_STORAGE_KEYS.friendsSubtab, tab);
+  applyFriendsSubtabVisual(tab, immediateIndicator);
+
+  if (tab === 'list') {
     loadFriends();
   } else {
-    listGrid.classList.add('hidden');
-    reqGrid.classList.remove('hidden');
-    tabReq.className = "px-4 py-2 rounded-full liquid-pill-active flex items-center gap-1.5 transition";
-    tabList.className = "px-4 py-2 rounded-full text-gray-300 hover:text-white hover:bg-white/[0.08] flex items-center gap-1.5 transition";
     loadFriendRequests();
   }
 }
 
 async function loadFriendRequests() {
   const container = document.getElementById('requests-grid-container');
-  container.innerHTML = `<div class="py-12 text-center text-gray-500 text-xs">Đang tải danh sách lời mời kết bạn...</div>`;
+  container.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${renderUserRowsSkeleton(4)}</div>`;
 
   const res = await apiFetch('/api/locket/friends/requests');
   if (!res || !res.success || !res.data) {
@@ -2054,7 +2357,7 @@ async function acceptFriendRequest(userUid) {
 // ================= 7. TAB 4: TRÒ CHUYỆN LOCKET =================
 async function loadConversations() {
   const container = document.getElementById('conversations-list');
-  container.innerHTML = `<div class="py-8 text-center text-gray-500 text-xs flex items-center justify-center gap-2"><div class="w-4 h-4 border-2 border-amber-400 border-t-transparent rounded-full animate-spin"></div><span>Đang tải hội thoại...</span></div>`;
+  container.innerHTML = renderConversationsSkeleton(6);
 
   const res = await apiFetch('/api/locket/chat/conversations');
   if (!res || !res.success || !res.data || !res.data.length) {
@@ -2145,6 +2448,7 @@ function openChatWithAuthor(peerUid, peerName, peerAvatar, peerUsername) {
 
 async function selectConversation(peerUid, peerName, peerAvatar, peerUsername, conversationId = null) {
   activePeerUid = peerUid;
+  saveState(LOCKET_STORAGE_KEYS.activeChatPeer, peerUid);
   activePeerDetails = { peerUid, peerName, peerAvatar, peerUsername, conversationId };
 
   highlightActiveConversation(peerUid);
@@ -2155,7 +2459,7 @@ async function selectConversation(peerUid, peerName, peerAvatar, peerUsername, c
   if (avatarEl) avatarEl.src = peerAvatar || DEFAULT_AVATAR;
 
   const container = document.getElementById('chat-messages-container');
-  container.innerHTML = `<div class="m-auto text-center text-gray-500 text-xs flex items-center justify-center gap-2"><div class="w-4 h-4 border-2 border-amber-400 border-t-transparent rounded-full animate-spin"></div><span>Đang tải tin nhắn...</span></div>`;
+  container.innerHTML = renderChatMessagesSkeleton();
 
   const url = conversationId 
     ? `/api/locket/chat/messages/${peerUid}?conversationId=${encodeURIComponent(conversationId)}` 
@@ -2829,13 +3133,12 @@ async function viewFriendMoments(friendUid, reset = true) {
     friendMomentsState.hasMore = false;
     friendMomentsState.activeFilter = 'all';
 
-    content.innerHTML = `
-      <div class="col-span-full py-16 text-center text-gray-500 flex flex-col items-center justify-center gap-3">
-        <div class="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-        <p class="text-xs">Đang tải khoảnh khắc...</p>
-      </div>
-    `;
+    content.innerHTML = renderFriendMomentsSkeleton(friendMomentsState.viewMode, 8);
     if (btnLoadMore) btnLoadMore.classList.add('hidden');
+    requestAnimationFrame(() => {
+      const activeModeBtn = document.getElementById(friendMomentsState.viewMode === 'cards' ? 'btn-fm-view-cards' : 'btn-fm-view-grid');
+      if (activeModeBtn) moveLiquidIndicator('fm-viewmode-bar', activeModeBtn, 'amber', true);
+    });
   } else {
     if (btnLoadMore) {
       btnLoadMore.disabled = true;
@@ -2987,11 +3290,13 @@ function setFriendMomentsViewMode(mode) {
   const btnCards = document.getElementById('btn-fm-view-cards');
   if (btnGrid && btnCards) {
     if (mode === 'grid') {
-      btnGrid.className = "px-3 py-1 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1 transition";
+      btnGrid.className = "px-3 py-1 rounded-full text-xs font-bold liquid-text-active flex items-center gap-1 transition";
       btnCards.className = "px-3 py-1 rounded-full text-xs font-semibold text-gray-300 hover:text-white flex items-center gap-1 transition";
+      moveLiquidIndicator('fm-viewmode-bar', btnGrid, 'amber', false);
     } else {
-      btnCards.className = "px-3 py-1 rounded-full text-xs font-bold liquid-pill-active flex items-center gap-1 transition";
+      btnCards.className = "px-3 py-1 rounded-full text-xs font-bold liquid-text-active flex items-center gap-1 transition";
       btnGrid.className = "px-3 py-1 rounded-full text-xs font-semibold text-gray-300 hover:text-white flex items-center gap-1 transition";
+      moveLiquidIndicator('fm-viewmode-bar', btnCards, 'amber', false);
     }
   }
   renderFriendMomentsContent();
@@ -3224,17 +3529,20 @@ async function openUserProfile(identifier, pushHistory = true) {
   }
   if (friendsCountEl) friendsCountEl.textContent = '...';
   if (friendsListEl) {
-    friendsListEl.innerHTML = `
-      <div class="col-span-full py-8 text-center text-gray-500 text-xs flex flex-col items-center justify-center gap-2">
-        <div class="w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-        <span>Đang nạp danh sách bạn bè...</span>
+    friendsListEl.innerHTML = Array.from({ length: 4 }).map(() => `
+      <div class="p-2 rounded-xl skeleton-glass-card flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full skeleton-loading shrink-0"></div>
+        <div class="space-y-1.5 flex-1">
+          <div class="h-2.5 w-20 rounded-full skeleton-loading"></div>
+          <div class="h-2 w-14 rounded-full skeleton-loading"></div>
+        </div>
       </div>
-    `;
+    `).join('');
   }
   if (momentsGridEl) {
-    momentsGridEl.innerHTML = `
-      <div class="col-span-full py-4 text-center text-gray-500 text-xs">Đang tải khoảnh khắc...</div>
-    `;
+    momentsGridEl.innerHTML = Array.from({ length: 4 }).map(() => `
+      <div class="aspect-square rounded-xl skeleton-loading"></div>
+    `).join('');
   }
 
   try {
