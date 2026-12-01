@@ -48,13 +48,71 @@ function parseFirestoreValue(v) {
   return null;
 }
 
+function buildPillInfoFromOverlays(overlays, fallbackCaption = '') {
+  if (!Array.isArray(overlays) || overlays.length === 0) return null;
+  const first = overlays[0] || {};
+  const data = first.data || {};
+  const rawIcon = data.icon || first.icon || '';
+  const iconStr = (typeof rawIcon === 'object' && rawIcon !== null)
+    ? (rawIcon.data || '')
+    : (typeof rawIcon === 'string' ? rawIcon : '');
+  const pillText = data.text || first.alt_text || fallbackCaption || '';
+  const colors = (data.background && Array.isArray(data.background.colors) && data.background.colors.length)
+    ? data.background.colors
+    : null;
+  if (!pillText && !colors && !iconStr) return null;
+  return {
+    overlay_id: first.overlay_id || null,
+    type: data.type || null,
+    text: pillText,
+    icon: iconStr,
+    text_color: data.text_color || '#FFFFFF',
+    colors
+  };
+}
+
+function encodeMomentCursor(doc) {
+  if (!doc || !doc.name) return null;
+  const dateVal = doc.fields?.date?.timestampValue || doc.createTime || new Date(0).toISOString();
+  const payload = JSON.stringify({ date: dateVal, docName: doc.name });
+  return Buffer.from(payload, 'utf8').toString('base64url');
+}
+
+function decodeMomentCursor(token) {
+  if (!token || typeof token !== 'string') return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(token, 'base64url').toString('utf8'));
+    if (parsed && typeof parsed.date === 'string' && typeof parsed.docName === 'string') {
+      return parsed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function parseFeedPaginationQuery(query = {}) {
+  const parsedLimit = parseInt(query.limit, 10);
+  const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 50) : 15;
+  const parsedPage = parseInt(query.page, 10);
+  const page = Number.isFinite(parsedPage) ? Math.max(parsedPage, 1) : 1;
+  const parsedOffset = query.offset !== undefined && query.offset !== '' ? parseInt(query.offset, 10) : null;
+  const offset = parsedOffset !== null && Number.isFinite(parsedOffset) ? Math.max(parsedOffset, 0) : null;
+  const pageToken = typeof query.pageToken === 'string' && query.pageToken.trim() ? query.pageToken.trim() : null;
+  return { limit, page, offset, pageToken };
+}
+
 async function fetchFeedMoments(client, options = {}) {
-  const { filteredByUserId = null, limit = 50, page = 1, offset = null } = options;
+  const { filteredByUserId = null, limit = 15, page = 1, offset = null, pageToken = null } = options;
   const uid = client.session.uid;
   const idToken = await client.session.getValidToken();
 
-  const reqLimit = Math.min(Math.max(limit, 1), 50);
-  const reqOffset = offset !== null ? Math.max(offset, 0) : Math.max((page - 1) * reqLimit, 0);
+  const reqLimit = Math.min(Math.max(parseInt(limit, 10) || 15, 1), 50);
+  const reqPage = Math.max(parseInt(page, 10) || 1, 1);
+  const cursor = decodeMomentCursor(pageToken);
+  const reqOffset = cursor
+    ? 0
+    : (offset !== null && offset !== undefined ? Math.max(parseInt(offset, 10) || 0, 0) : Math.max((reqPage - 1) * reqLimit, 0));
 
   // 1. Lấy danh sách bạn bè để map thông tin (tên, avatar, username)
   let friends = [];
@@ -84,9 +142,20 @@ async function fetchFeedMoments(client, options = {}) {
       { field: { fieldPath: 'date' }, direction: 'DESCENDING' },
       { field: { fieldPath: '__name__' }, direction: 'DESCENDING' }
     ],
-    limit: reqLimit + 1, // Lấy dư 1 phần tử để kiểm tra hasMore
-    offset: reqOffset
+    limit: reqLimit + 1 // Lấy dư 1 phần tử để kiểm tra hasMore
   };
+
+  if (cursor) {
+    structuredQuery.startAt = {
+      values: [
+        { timestampValue: cursor.date },
+        { referenceValue: cursor.docName }
+      ],
+      before: false
+    };
+  } else if (reqOffset > 0) {
+    structuredQuery.offset = reqOffset;
+  }
 
   if (filteredByUserId) {
     structuredQuery.where = {
@@ -147,21 +216,7 @@ async function fetchFeedMoments(client, options = {}) {
       profile_picture_url: ''
     });
 
-    let pillInfo = null;
-    if (overlays && overlays.length) {
-      const first = overlays[0];
-      const data = first.data || {};
-      const rawIcon = data.icon || first.icon || '';
-      const iconStr = (typeof rawIcon === 'object' && rawIcon !== null) ? (rawIcon.data || '') : (typeof rawIcon === 'string' ? rawIcon : '');
-      const pillText = data.text || first.alt_text || caption || '';
-      pillInfo = {
-        text: pillText,
-        icon: iconStr,
-        text_color: data.text_color || '#FFFFFF',
-        colors: (data.background && data.background.colors && data.background.colors.length) ? data.background.colors : null
-      };
-    }
-
+    const pillInfo = buildPillInfoFromOverlays(overlays, caption);
     const finalCaption = caption || (pillInfo && pillInfo.text) || '';
 
     return {
@@ -188,11 +243,16 @@ async function fetchFeedMoments(client, options = {}) {
     };
   });
 
+  const nextPageToken = hasMore && documents.length > 0
+    ? encodeMomentCursor(documents[documents.length - 1])
+    : null;
+
   resultList.pagination = {
-    page: page,
+    page: reqPage,
     limit: reqLimit,
-    offset: reqOffset,
+    offset: cursor ? null : reqOffset,
     hasMore: hasMore,
+    nextPageToken: nextPageToken,
     count: resultList.length
   };
 
@@ -203,13 +263,21 @@ async function fetchFeedMoments(client, options = {}) {
 router.get('/feed', requireAuth, async (req, res) => {
   try {
     const { client } = await locketManager.getActiveClientForUser(req.user.id);
-    const limit = parseInt(req.query.limit, 10) || 50;
-    const moments = await fetchFeedMoments(client, { limit });
+    const { limit, page, offset, pageToken } = parseFeedPaginationQuery(req.query);
+    const moments = await fetchFeedMoments(client, { limit, page, offset, pageToken });
 
     res.json({
       code: 200,
       success: true,
-      data: moments || []
+      data: moments || [],
+      pagination: moments.pagination || {
+        page,
+        limit,
+        offset,
+        hasMore: false,
+        nextPageToken: null,
+        count: (moments || []).length
+      }
     });
   } catch (err) {
     const code = err.statusCode || 400;
@@ -221,53 +289,82 @@ router.get('/feed', requireAuth, async (req, res) => {
 router.get('/my', requireAuth, async (req, res) => {
   try {
     const { client, account } = await locketManager.getActiveClientForUser(req.user.id);
-    let moments = await fetchFeedMoments(client, { filteredByUserId: client.session.uid, limit: 50 });
+    const { limit, page, offset, pageToken } = parseFeedPaginationQuery(req.query);
+    let moments = await fetchFeedMoments(client, {
+      filteredByUserId: client.session.uid,
+      limit,
+      page,
+      offset,
+      pageToken
+    });
 
-    try {
-      const mySdkMoments = await client.moments.getAllMyMoments({ limit: 50 });
-      if (mySdkMoments && mySdkMoments.length) {
-        const existingIds = new Set(moments.map(m => m.id || m.uid || m.moment_uid));
-        for (const sm of mySdkMoments) {
-          const mid = sm.moment_uid || sm.id;
-          if (existingIds.has(mid)) continue;
-          existingIds.add(mid);
-          moments.push({
-            id: mid,
-            uid: mid,
-            moment_uid: mid,
-            canonical_uid: mid,
-            user: client.session.uid,
-            user_uid: client.session.uid,
-            is_me: true,
-            author_name: 'Tôi (Chính bạn)',
-            first_name: 'Tôi',
-            last_name: '',
-            username: account.username || 'me',
-            profile_picture_url: account.avatar_url || client.session.profile_picture_url || '',
-            thumbnail_url: sm.thumbnail_url || sm.image_url || '',
-            image_url: sm.image_url || sm.thumbnail_url || '',
-            video_url: sm.video_url || '',
-            caption: sm.caption || '',
-            date: sm.created_at || new Date().toISOString(),
-            overlays: sm.overlays || [],
-            pill_info: sm.pill_info || null,
-            views_count: sm.views_count || 0,
-            viewers: sm.viewers || []
-          });
+    const basePagination = moments.pagination || {
+      page,
+      limit,
+      offset,
+      hasMore: false,
+      nextPageToken: null,
+      count: moments.length
+    };
+    const isFirstPage = !pageToken && page === 1 && (offset === null || offset === 0);
+    const minFetchedDateMs = moments.length
+      ? Math.min(...moments.map(m => new Date(m.date || 0).getTime()))
+      : 0;
+
+    if (isFirstPage) {
+      try {
+        const mySdkMoments = await client.moments.getAllMyMoments({ limit: Math.max(limit, 20) });
+        if (mySdkMoments && mySdkMoments.length) {
+          const existingIds = new Set(moments.map(m => m.id || m.uid || m.moment_uid));
+          for (const sm of mySdkMoments) {
+            const mid = sm.moment_uid || sm.id;
+            if (!mid || existingIds.has(mid)) continue;
+            const smDateMs = new Date(sm.created_at || 0).getTime();
+            // Chỉ gộp thêm bài mới chưa đồng bộ trên trang 1 hoặc khi đã hết trang Firestore
+            if (basePagination.hasMore && minFetchedDateMs > 0 && smDateMs < minFetchedDateMs) continue;
+            existingIds.add(mid);
+            moments.push({
+              id: mid,
+              uid: mid,
+              moment_uid: mid,
+              canonical_uid: mid,
+              user: client.session.uid,
+              user_uid: client.session.uid,
+              is_me: true,
+              author_name: 'Tôi (Chính bạn)',
+              first_name: 'Tôi',
+              last_name: '',
+              username: account.username || 'me',
+              profile_picture_url: account.avatar_url || client.session.profile_picture_url || '',
+              thumbnail_url: sm.thumbnail_url || sm.image_url || '',
+              image_url: sm.image_url || sm.thumbnail_url || '',
+              video_url: sm.video_url || '',
+              caption: sm.caption || '',
+              date: sm.created_at || new Date().toISOString(),
+              overlays: sm.overlays || [],
+              pill_info: sm.pill_info || buildPillInfoFromOverlays(sm.overlays, sm.caption),
+              views_count: sm.views_count || 0,
+              viewers: sm.viewers || []
+            });
+          }
         }
+      } catch (sdkErr) {
+        console.warn('getAllMyMoments error:', sdkErr.message);
       }
-    } catch (sdkErr) {
-      console.warn('getAllMyMoments error:', sdkErr.message);
     }
 
     try {
-      const logs = await prisma.postedMomentLog.findMany({
-        where: { account_id: account.id },
-        orderBy: { created_at: 'desc' },
-        take: 50
-      });
       const momentsMap = new Map();
       moments.forEach(m => momentsMap.set(m.id || m.uid || m.moment_uid, m));
+      const momentIds = Array.from(momentsMap.keys()).filter(Boolean);
+
+      const logs = await prisma.postedMomentLog.findMany({
+        where: isFirstPage
+          ? { account_id: account.id }
+          : { account_id: account.id, moment_uid: { in: momentIds } },
+        orderBy: { created_at: 'desc' },
+        take: isFirstPage ? 50 : Math.max(momentIds.length, 1)
+      });
 
       for (const log of logs) {
         const existing = momentsMap.get(log.moment_uid);
@@ -275,7 +372,9 @@ router.get('/my', requireAuth, async (req, res) => {
           if (!existing.caption && log.caption) {
             existing.caption = log.caption;
           }
-        } else {
+        } else if (isFirstPage) {
+          const logDateMs = log.created_at ? log.created_at.getTime() : 0;
+          if (basePagination.hasMore && minFetchedDateMs > 0 && logDateMs < minFetchedDateMs) continue;
           const newMoment = {
             id: log.moment_uid,
             uid: log.moment_uid,
@@ -306,11 +405,13 @@ router.get('/my', requireAuth, async (req, res) => {
     }
 
     moments.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+    basePagination.count = moments.length;
 
     res.json({
       code: 200,
       success: true,
-      data: moments || []
+      data: moments || [],
+      pagination: basePagination
     });
   } catch (err) {
     const code = err.statusCode || 400;
@@ -456,8 +557,12 @@ router.post('/post', requireAuth, upload.single('file'), async (req, res) => {
     }
 
     let finalColors = parsedColors;
-    let finalIcon = icon;
-    let finalTextColor = textColor || '#FFFFFF';
+    const rawIcon = (typeof icon === 'string' && icon.trim() && icon.trim() !== 'null' && icon.trim() !== 'undefined')
+      ? icon.trim()
+      : null;
+    let finalIcon = rawIcon;
+    const hasExplicitTextColor = typeof req.body.textColor === 'string' && /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(req.body.textColor.trim());
+    let finalTextColor = hasExplicitTextColor ? req.body.textColor.trim() : (textColor || '#FFFFFF');
 
     if (presetData) {
       if ((!finalColors || !finalColors.length) && presetData.colors && presetData.colors.length) {
@@ -466,19 +571,25 @@ router.post('/post', requireAuth, upload.single('file'), async (req, res) => {
       if (!finalIcon && presetData.icon) {
         finalIcon = presetData.icon;
       }
-      if (presetData.text_color) {
+      if (presetData.text_color && (!hasExplicitTextColor || noteType !== 'standard')) {
         finalTextColor = presetData.text_color;
       }
     }
 
     // Nếu caption đã có emoji icon ở đầu (ví dụ do Spotify gắn "🎵 Shape of You"), lược bớt emoji ở đầu text để tránh bị lặp icon 2 lần
-    if (finalIcon && finalCaption.startsWith(finalIcon)) {
+    if (finalIcon && finalCaption.startsWith(finalIcon) && finalCaption.slice(finalIcon.length).trim().length > 0) {
       finalCaption = finalCaption.slice(finalIcon.length).trim();
     }
 
-    // Các kiểu overlay chuẩn được Locket API hỗ trợ chính thức
-    const officialSeasonalTypes = ['halloween_2026', 'christmas_eve_2026', 'christmas_day_2026', 'new_years_eve_2026', 'new_years_day_2027', 'new_years_day_2027_alternate', 'review', 'streak'];
-    const safeNoteType = officialSeasonalTypes.includes(noteType) ? noteType : 'standard';
+    // Một số overlay type đặc biệt (review, music, location, weather, poll, color_palette, colors)
+    // yêu cầu trường dữ liệu động riêng trên Locket iOS; nếu chỉ gửi caption+gradient đơn giản,
+    // Locket server sẽ xóa sạch overlays: []. Chuyển nhóm này về 'standard' để giữ 100% gradient & icon!
+    const UNSUPPORTED_DYNAMIC_TYPES = new Set([
+      'review', 'music', 'location', 'weather', 'poll', 'color_palette', 'colors'
+    ]);
+    const resolvedType = (presetData && presetData.type) || noteType;
+    const isSupportedPreset = Boolean(presetData) && !UNSUPPORTED_DYNAMIC_TYPES.has(resolvedType);
+    const safeNoteType = isSupportedPreset ? noteType : 'standard';
 
     // Đăng bài qua locket.js
     const postOptions = {
@@ -501,6 +612,14 @@ router.post('/post', requireAuth, upload.single('file'), async (req, res) => {
     const result = await client.moments.post(postOptions);
     if (result && !result.caption && finalCaption) {
       result.caption = finalCaption;
+    }
+    if (result && !result.pill_info) {
+      result.pill_info = buildPillInfoFromOverlays(result.overlays, finalCaption) || {
+        text: finalCaption,
+        icon: finalIcon || '',
+        text_color: finalTextColor,
+        colors: Array.isArray(finalColors) && finalColors.length ? finalColors : null
+      };
     }
 
     // Lưu log bài đăng

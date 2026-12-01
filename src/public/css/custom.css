@@ -466,3 +466,393 @@ body {
     filter: blur(0);
   }
 }
+
+/* ================= FULLSCREEN LOCKET CAMERA & SCREEN FLASH ================= */
+.liquid-shutter-ring-lg {
+  width: 84px;
+  height: 84px;
+  padding: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(145deg, rgba(251, 191, 36, 0.35) 0%, rgba(255, 255, 255, 0.14) 100%);
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  border: 3px solid #F59E0B;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.65),
+    0 0 28px rgba(245, 158, 11, 0.38),
+    inset 0 2px 2px rgba(255, 255, 255, 0.65);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+.liquid-shutter-ring-lg:hover {
+  transform: scale(1.04);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.72),
+    0 0 36px rgba(251, 191, 36, 0.55),
+    inset 0 2px 2px rgba(255, 255, 255, 0.85);
+}
+
+.liquid-shutter-ring-lg:active {
+  transform: scale(0.92);
+}
+
+#btn-webcam-photo-snap.quicktake-recording {
+  border-color: #F43F5E !important;
+  background: linear-gradient(145deg, rgba(244, 63, 94, 0.35) 0%, rgba(255, 255, 255, 0.14) 100%) !important;
+  box-shadow:
+    0 0 34px rgba(244, 63, 94, 0.85),
+    0 12px 30px rgba(0, 0, 0, 0.65),
+    inset 0 2px 2px rgba(255, 255, 255, 0.75) !important;
+  transform: scale(1.06) !important;
+}
+
+#btn-webcam-photo-snap.quicktake-recording > span {
+  background: linear-gradient(135deg, #F43F5E 0%, #DC2626 100%) !important;
+  transform: scale(0.58) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 0 22px rgba(244, 63, 94, 0.9) !important;
+}
+
+.liquid-transform-active {
+  background: linear-gradient(145deg, rgba(251, 191, 36, 0.28) 0%, rgba(245, 158, 11, 0.16) 100%) !important;
+  border-color: rgba(251, 191, 36, 0.75) !important;
+  color: #FDE68A !important;
+  box-shadow:
+    0 6px 18px rgba(245, 158, 11, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+/* Prominent Flash Active Style */
+#btn-webcam-flash.flash-on {
+  background: linear-gradient(145deg, #FDE047 0%, #F59E0B 100%) !important;
+  color: #090B0E !important;
+  border-color: #FFFFFF !important;
+  box-shadow:
+    0 0 26px rgba(251, 191, 36, 0.95),
+    0 6px 20px rgba(0, 0, 0, 0.45),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.9) !important;
+}
+
+/* Front Camera Fullscreen Illumination Layer */
+#screen-flash-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 42;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.99) 0%, rgba(255, 251, 240, 0.98) 55%, rgba(255, 247, 232, 1) 100%);
+  transition: opacity 0.22s ease;
+}
+
+body.screen-flash-active #screen-flash-backdrop {
+  opacity: 1;
+}
+
+body.screen-flash-active.screen-flash-pulse #screen-flash-backdrop {
+  background: #FFFFFF;
+  filter: brightness(1.12);
+}
+
+/* High-contrast adaptive frosted glass UI when Screen Flash lights the screen white */
+body.screen-flash-active .liquid-glass-bar,
+body.screen-flash-active .liquid-segment,
+body.screen-flash-active .liquid-btn {
+  background: rgba(16, 20, 30, 0.76) !important;
+  border-color: rgba(15, 23, 42, 0.35) !important;
+  color: #FFFFFF !important;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+body.screen-flash-active #webcam-viewfinder {
+  border-color: rgba(255, 255, 255, 0.95) !important;
+  box-shadow:
+    0 0 0 4px rgba(255, 255, 255, 0.95),
+    0 24px 70px rgba(0, 0, 0, 0.35) !important;
+}
+
+body.screen-flash-active #webcam-mode-hint,
+body.screen-flash-active .flash-adaptive-text {
+  color: #111827 !important;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
+}
+
+body.screen-flash-active .liquid-shutter-ring-lg {
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.32),
+    0 0 0 3px rgba(17, 24, 39, 0.22) !important;
+}
+
+/* True Fullscreen Camera Mode Overlay */
+#webcam-zone.camera-true-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 48 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background: radial-gradient(circle at 50% 35%, rgba(28, 24, 16, 0.98) 0%, #05070B 70%) !important;
+  padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)) 16px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  overflow-y: auto;
+}
+
+body.screen-flash-active #webcam-zone.camera-true-fullscreen {
+  background: transparent !important;
+}
+
+#webcam-zone.camera-true-fullscreen #webcam-viewfinder {
+  max-width: min(94vw, 520px);
+}
+
+/* ================= iOS 26 LIGHT LIQUID GLASS THEME (html.light) ================= */
+html.light body {
+  background-color: #EEF2F8 !important;
+  background-image:
+    radial-gradient(circle at 12% 14%, rgba(251, 191, 36, 0.24) 0%, transparent 44%),
+    radial-gradient(circle at 88% 18%, rgba(96, 165, 250, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 50% 88%, rgba(244, 114, 182, 0.16) 0%, transparent 46%) !important;
+  color: #0F172A !important;
+}
+
+html.light .glass-panel,
+html.light .liquid-glass,
+html.light .skeleton-glass-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.56) 50%, rgba(241, 245, 249, 0.68) 100%) !important;
+  backdrop-filter: blur(28px) saturate(190%) brightness(1.03);
+  -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.03);
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  box-shadow:
+    0 16px 38px -12px rgba(15, 23, 42, 0.14),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.04) !important;
+}
+
+html.light .glass-panel-amber {
+  background: linear-gradient(145deg, rgba(254, 243, 199, 0.85) 0%, rgba(255, 251, 235, 0.72) 100%) !important;
+  border-color: rgba(217, 119, 6, 0.35) !important;
+  box-shadow:
+    0 14px 32px -10px rgba(217, 119, 6, 0.18),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95) !important;
+}
+
+html.light .liquid-glass-bar {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.64) 55%, rgba(241, 245, 249, 0.75) 100%) !important;
+  backdrop-filter: blur(36px) saturate(210%);
+  -webkit-backdrop-filter: blur(36px) saturate(210%);
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  box-shadow:
+    0 18px 42px -10px rgba(15, 23, 42, 0.16),
+    0 0 0 1px rgba(15, 23, 42, 0.07),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 1),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.05) !important;
+}
+
+html.light .liquid-segment {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.06) 0%, rgba(15, 23, 42, 0.035) 100%) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  box-shadow:
+    inset 0 1.5px 4px rgba(15, 23, 42, 0.08),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.85),
+    0 4px 14px -6px rgba(15, 23, 42, 0.08) !important;
+}
+
+html.light .liquid-btn {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(241, 245, 249, 0.72) 100%) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #1E293B !important;
+  box-shadow:
+    0 8px 20px -6px rgba(15, 23, 42, 0.12),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98) !important;
+}
+
+html.light .liquid-btn:hover {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.90) 100%) !important;
+  border-color: rgba(217, 119, 6, 0.45) !important;
+}
+
+html.light .liquid-indicator-mobile {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(254, 243, 199, 0.82) 100%) !important;
+  border: 1px solid rgba(217, 119, 6, 0.30) !important;
+  box-shadow:
+    0 6px 18px -4px rgba(217, 119, 6, 0.22),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 1) !important;
+}
+
+html.light .liquid-mobile-text-active {
+  color: #B45309 !important;
+}
+
+html.light .glass-input {
+  background: rgba(255, 255, 255, 0.82) !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
+  color: #0F172A !important;
+  box-shadow: inset 0 1.5px 3px rgba(15, 23, 42, 0.06), 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html.light .glass-input::placeholder {
+  color: #64748B !important;
+}
+
+html.light select option {
+  background-color: #FFFFFF;
+  color: #0F172A;
+}
+
+html.light .skeleton-loading {
+  background: linear-gradient(
+    110deg,
+    rgba(15, 23, 42, 0.05) 22%,
+    rgba(15, 23, 42, 0.11) 45%,
+    rgba(245, 158, 11, 0.13) 52%,
+    rgba(15, 23, 42, 0.05) 75%
+  ) !important;
+  background-size: 220% 100%;
+}
+
+html.light .btn-locket-outline {
+  background: linear-gradient(145deg, rgba(254, 243, 199, 0.92) 0%, rgba(253, 230, 138, 0.72) 100%) !important;
+  border-color: rgba(217, 119, 6, 0.5) !important;
+  color: #92400E !important;
+}
+
+/* Light Mode Surface & Text Contrast Mapping (keeps dark media viewports untouched) */
+html.light .bg-obsidian-950,
+html.light .bg-obsidian-900,
+html.light .bg-obsidian-850,
+html.light .bg-obsidian-800,
+html.light .bg-obsidian-900\/80,
+html.light .bg-obsidian-900\/60,
+html.light .bg-obsidian-850\/90,
+html.light .bg-obsidian-850\/80,
+html.light .bg-obsidian-850\/60,
+html.light .bg-obsidian-800\/90 {
+  background-color: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light #section-profile .bg-black\/40,
+html.light #section-chat .bg-black\/40,
+html.light #modal-user-profile .bg-black\/40,
+html.light #modal-viewers .bg-black\/40,
+html.light #modal-moment-detail .bg-black\/40 {
+  background-color: rgba(15, 23, 42, 0.045) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+}
+
+html.light footer {
+  background-color: rgba(255, 255, 255, 0.65) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light .border-white\/5,
+html.light .border-white\/10,
+html.light .border-white\/20,
+html.light .border-white\/\[0\.04\],
+html.light .border-white\/\[0\.05\],
+html.light .border-white\/\[0\.06\],
+html.light .border-white\/\[0\.08\],
+html.light .border-white\/\[0\.12\] {
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light .divide-white\/\[0\.04\] > :not([hidden]) ~ :not([hidden]),
+html.light .divide-white\/\[0\.05\] > :not([hidden]) ~ :not([hidden]),
+html.light .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html.light .text-white {
+  color: #0F172A !important;
+}
+
+html.light .text-gray-100,
+html.light .text-gray-200 {
+  color: #1E293B !important;
+}
+
+html.light .text-gray-300 {
+  color: #334155 !important;
+}
+
+html.light .text-gray-400 {
+  color: #475569 !important;
+}
+
+html.light .text-gray-500 {
+  color: #64748B !important;
+}
+
+html.light .text-amber-300,
+html.light .text-amber-400 {
+  color: #B45309 !important;
+}
+
+html.light .text-amber-200 {
+  color: #92400E !important;
+}
+
+html.light .hover\:text-white:hover {
+  color: #0F172A !important;
+}
+
+/* Preserve dark media frames, viewfinder controls, pills, and CTA contrast in Light Mode */
+html.light .btn-locket,
+html.light .btn-locket *,
+html.light .liquid-text-active,
+html.light .liquid-text-active * {
+  color: #090B0E !important;
+}
+
+html.light #webcam-viewfinder,
+html.light #webcam-viewfinder .text-white,
+html.light #webcam-viewfinder .text-gray-200,
+html.light .phone-mockup,
+html.light .phone-mockup .text-white,
+html.light .phone-mockup .text-gray-400,
+html.light #toast-container,
+html.light #toast-container *,
+html.light .aspect-square.bg-black .text-white,
+html.light .aspect-square.bg-black .text-gray-400 {
+  color: #FFFFFF !important;
+}
+
+html.light #webcam-viewfinder .text-amber-300,
+html.light #webcam-viewfinder .text-amber-400,
+html.light .phone-mockup .text-amber-300,
+html.light .phone-mockup .text-amber-400 {
+  color: #FCD34D !important;
+}
+
+html.light #webcam-viewfinder #btn-webcam-flash.flash-on,
+html.light #webcam-viewfinder #btn-webcam-flash.flash-on *,
+html.light #webcam-viewfinder #flash-status-dot,
+html.light #webcam-viewfinder .webcam-zoom-chip.bg-amber-400 {
+  color: #090B0E !important;
+}
+
+html.light #webcam-viewfinder .liquid-btn {
+  background: rgba(15, 23, 42, 0.58) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  color: #FFFFFF !important;
+}
+
+html.light #webcam-viewfinder .glass-input,
+html.light #webcam-viewfinder #quick-photo-caption {
+  background: rgba(15, 23, 42, 0.65) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+html.light #webcam-zone.camera-true-fullscreen {
+  background: radial-gradient(circle at 50% 35%, rgba(248, 250, 252, 0.98) 0%, #E2E8F0 80%) !important;
+}
+
+html.light .fixed.inset-0.z-50 {
+  background-color: rgba(15, 23, 42, 0.45) !important;
+}
+
+

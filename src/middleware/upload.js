@@ -33,7 +33,8 @@ const upload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 100 * 1024 * 1024 // 100MB tối đa
+    fileSize: 100 * 1024 * 1024, // 100MB tối đa cho file upload
+    fieldSize: 25 * 1024 * 1024  // 25MB tối đa cho ảnh base64 webcamImage (1080p)
   }
 });
 

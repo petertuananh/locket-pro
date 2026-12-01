@@ -1,6 +1,10 @@
 // Locket Pro - Main Client Application Logic
 // Developed with locket.js SDK by hmkk69
 
+const THEME_STORAGE_KEY = 'locket_theme_mode';
+const REMEMBER_TAB_STORAGE_KEY = 'locket_remember_tab_state';
+const VALID_THEMES = ['dark', 'light', 'system'];
+
 const LOCKET_STORAGE_KEYS = {
   activeTab: 'locket_active_tab',
   feedFilter: 'locket_feed_filter',
@@ -12,7 +16,16 @@ const LOCKET_STORAGE_KEYS = {
 };
 const VALID_TABS = ['post', 'feed', 'friends', 'chat', 'profile'];
 
+function isRememberTabEnabled() {
+  try {
+    return localStorage.getItem(REMEMBER_TAB_STORAGE_KEY) !== 'false';
+  } catch (_) {
+    return true;
+  }
+}
+
 function getSavedState(key, fallback, allowedValues = null) {
+  if (!isRememberTabEnabled()) return fallback;
   try {
     const val = localStorage.getItem(key);
     if (!val) return fallback;
@@ -24,11 +37,23 @@ function getSavedState(key, fallback, allowedValues = null) {
 }
 
 function saveState(key, val) {
+  if (!isRememberTabEnabled()) return;
   try {
     if (val === null || val === undefined) localStorage.removeItem(key);
     else localStorage.setItem(key, String(val));
   } catch (_) {}
 }
+
+function getSavedThemeMode() {
+  try {
+    const val = localStorage.getItem(THEME_STORAGE_KEY);
+    return VALID_THEMES.includes(val) ? val : 'dark';
+  } catch (_) {
+    return 'dark';
+  }
+}
+
+let currentThemeMode = getSavedThemeMode();
 
 let currentUser = null;
 let activeLocketAccount = null;
@@ -51,6 +76,15 @@ let currentFriendsSubtab = getSavedState(LOCKET_STORAGE_KEYS.friendsSubtab, 'lis
 let socket = null;
 let currentFacingMode = 'user';
 let webcamMode = getSavedState(LOCKET_STORAGE_KEYS.webcamMode, 'photo', ['photo', 'video']); // 'photo' | 'video'
+let camFlipH = false;
+let camFlipV = false;
+let camRotate = 0; // 0, 90, 180, 270
+let camZoom = 1;   // 1, 1.5, 2
+let camFlashEnabled = false;
+let isCameraTrueFullscreen = false;
+let isQuickTakeHolding = false;
+let recordingCanvasAnimId = null;
+let recordingCanvasStream = null;
 let mediaRecorder = null;
 let recordedChunks = [];
 let recordingTimer = null;
@@ -99,13 +133,85 @@ function updateLocketTabsVisibility(hasAccount) {
   }
 }
 
-// Khôi phục giao diện tab/phần đang mở từ localStorage ngay khi DOM sẵn sàng (tránh nháy tab khác)
+// Khôi phục giao diện tab/phần đang mở & theme từ localStorage ngay khi DOM sẵn sàng
 function restoreVisualStateBeforeAuth() {
+  applyThemeMode(currentThemeMode, true);
+  const rememberToggle = document.getElementById('setting-toggle-remember-tab');
+  if (rememberToggle) rememberToggle.checked = isRememberTabEnabled();
+
   applyTabVisualClasses(activeTab, true, null);
   applyFeedFilterVisual(currentFeedFilter, true);
   applyUploadModeVisual(currentUploadMode, true);
   applyWebcamModeVisual(webcamMode, true);
   applyFriendsSubtabVisual(currentFriendsSubtab, true);
+}
+
+function getEffectiveTheme(mode) {
+  if (mode === 'system') {
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  return mode === 'light' ? 'light' : 'dark';
+}
+
+function applyThemeMode(mode = currentThemeMode, immediateIndicator = false) {
+  if (!VALID_THEMES.includes(mode)) mode = 'dark';
+  currentThemeMode = mode;
+
+  const effective = getEffectiveTheme(mode);
+  const root = document.documentElement;
+  root.classList.remove('dark', 'light');
+  root.classList.add(effective);
+
+  const metaTheme = document.getElementById('meta-theme-color');
+  if (metaTheme) metaTheme.setAttribute('content', effective === 'light' ? '#EEF2F8' : '#090B0E');
+
+  const statusLabel = document.getElementById('theme-status-label');
+  if (statusLabel) {
+    if (mode === 'dark') statusLabel.textContent = 'Chế độ hiện tại: Tối (Dark)';
+    else if (mode === 'light') statusLabel.textContent = 'Chế độ hiện tại: Sáng (Light)';
+    else statusLabel.textContent = `Theo hệ thống (${effective === 'light' ? 'Sáng' : 'Tối'})`;
+  }
+
+  VALID_THEMES.forEach(m => {
+    const btn = document.getElementById(`theme-btn-${m}`);
+    if (!btn) return;
+    if (m === mode) {
+      btn.className = "flex-1 py-2 px-3 rounded-full text-xs font-bold liquid-text-active flex items-center justify-center gap-1.5 transition";
+      moveLiquidIndicator('theme-mode-bar', btn, 'amber', immediateIndicator);
+    } else {
+      btn.className = "flex-1 py-2 px-3 rounded-full text-xs font-semibold text-gray-300 hover:text-white flex items-center justify-center gap-1.5 transition";
+    }
+  });
+}
+
+function setThemeMode(mode) {
+  if (!VALID_THEMES.includes(mode)) return;
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, mode);
+  } catch (_) {}
+  applyThemeMode(mode, false);
+  try { navigator.vibrate?.(10); } catch (_) {}
+  const msg = mode === 'dark' ? 'Đã chuyển sang Chế độ Tối 🌙' : mode === 'light' ? 'Đã chuyển sang Chế độ Sáng ☀️' : 'Đã đặt Giao diện theo Hệ thống 💻';
+  showToast(msg, 'info');
+}
+
+function toggleRememberTabSetting(enabled) {
+  try {
+    localStorage.setItem(REMEMBER_TAB_STORAGE_KEY, enabled ? 'true' : 'false');
+    if (enabled) {
+      saveState(LOCKET_STORAGE_KEYS.activeTab, activeTab);
+      saveState(LOCKET_STORAGE_KEYS.feedFilter, currentFeedFilter);
+      saveState(LOCKET_STORAGE_KEYS.uploadMode, currentUploadMode);
+      saveState(LOCKET_STORAGE_KEYS.webcamMode, webcamMode);
+      saveState(LOCKET_STORAGE_KEYS.friendsSubtab, currentFriendsSubtab);
+      saveState(LOCKET_STORAGE_KEYS.presetCategory, activeCategory);
+      if (activePeerUid) saveState(LOCKET_STORAGE_KEYS.activeChatPeer, activePeerUid);
+      showToast('Đã bật: Sẽ luôn nhớ tab & vị trí khi tải lại trang', 'success');
+    } else {
+      Object.values(LOCKET_STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
+      showToast('Đã tắt nhớ tab cũ: Tải lại trang sẽ luôn mở Camera', 'info');
+    }
+  } catch (_) {}
 }
 
 // ================= 1. AUTHENTICATION & INITIALIZATION =================
@@ -130,6 +236,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Khôi phục vị trí tab & sub-tab đã lưu ngay lập tức
   restoreVisualStateBeforeAuth();
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) {
+      mq.addEventListener('change', () => {
+        if (currentThemeMode === 'system') applyThemeMode('system', true);
+      });
+    }
+  }
   window.addEventListener('resize', () => syncAllLiquidIndicators(true));
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => syncAllLiquidIndicators(true));
@@ -157,8 +271,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (targetTab !== 'feed') {
       loadFeed();
     }
+    if (targetTab !== 'friends') {
+      loadFriends();
+    }
   }
   initMobileSwipeGestures();
+  initCameraZoomGestures();
+  initPhotoShutterHoldGesture();
   lucide.createIcons();
 });
 
@@ -510,6 +629,9 @@ function syncAllLiquidIndicators(immediate = true) {
 
   const activeFriendBtn = document.getElementById(`friends-subtab-${currentFriendsSubtab}`);
   if (activeFriendBtn) moveLiquidIndicator('friends-subtabs-bar', activeFriendBtn, 'amber', immediate);
+
+  const activeThemeBtn = document.getElementById(`theme-btn-${currentThemeMode}`);
+  if (activeThemeBtn) moveLiquidIndicator('theme-mode-bar', activeThemeBtn, 'amber', immediate);
 }
 
 function applyTabVisualClasses(tabId, immediate = false, direction = null) {
@@ -589,16 +711,25 @@ function switchTab(tabId, options = {}) {
     applyFeedFilterVisual(currentFeedFilter, true);
     loadFeed();
   }
+  if (tabId === 'profile') {
+    applyThemeMode(currentThemeMode, true);
+    const rememberToggle = document.getElementById('setting-toggle-remember-tab');
+    if (rememberToggle) rememberToggle.checked = isRememberTabEnabled();
+  }
 
   // Tự động bật Camera khi vào tab Camera / Đăng ảnh; dừng webcam khi rời khỏi để tiết kiệm pin
   if (tabId === 'post') {
     applyUploadModeVisual(currentUploadMode, true);
     applyWebcamModeVisual(webcamMode, true);
+    applyWebcamVideoTransform();
+    syncWebcamFlashState();
     if (currentUploadMode === 'webcam' && (!webcamStream || forceReload)) {
       startWebcam();
     }
-  } else if (webcamStream) {
-    stopWebcam();
+  } else {
+    disableScreenFlash();
+    if (isCameraTrueFullscreen) toggleCameraFullscreen(false);
+    if (webcamStream) stopWebcam();
   }
 
   lucide.createIcons();
@@ -791,38 +922,249 @@ function applyFeedFilterVisual(filter, immediate = false) {
   });
 }
 
+const feedPaginationState = {
+  filter: 'recent',
+  page: 1,
+  limit: 12,
+  hasMore: false,
+  nextPageToken: null,
+  isLoading: false,
+  requestSeq: 0,
+  loadedIds: new Set(),
+  observer: null,
+  scrollListenerBound: false
+};
+
+function getFeedEndpointForFilter(filter) {
+  if (filter === 'my') return '/api/locket/moments/my';
+  if (filter === 'rollcall') return '/api/locket/moments/rollcall';
+  return '/api/locket/moments/feed';
+}
+
+function getMomentUniqueId(moment) {
+  return moment?.id || moment?.uid || moment?.moment_uid || moment?.canonical_uid || '';
+}
+
+function renderFeedPaginationFooter() {
+  const sentinel = document.getElementById('feed-load-more-sentinel');
+  if (!sentinel) return;
+
+  if (feedPaginationState.loadedIds.size === 0 || currentFeedFilter === 'rollcall') {
+    sentinel.innerHTML = '';
+    return;
+  }
+
+  if (feedPaginationState.isLoading) {
+    sentinel.innerHTML = `
+      <p class="text-xs text-gray-400">Đang tải thêm khoảnh khắc cũ hơn...</p>
+    `;
+    return;
+  }
+
+  if (feedPaginationState.hasMore) {
+    sentinel.innerHTML = `
+      <p class="text-[11px] text-gray-400">Kéo xuống để tải thêm khoảnh khắc cũ hơn</p>
+      <button type="button" onclick="loadMoreFeedMoments()" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-200 liquid-btn hover:text-amber-300 transition flex items-center gap-2">
+        <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i>
+        <span>Tải thêm khoảnh khắc cũ</span>
+      </button>
+    `;
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
+
+  sentinel.innerHTML = `
+    <p class="text-[11px] text-gray-500">✓ Đã hiển thị tất cả khoảnh khắc</p>
+  `;
+}
+
+function initFeedInfiniteScroll() {
+  const sentinel = document.getElementById('feed-load-more-sentinel');
+  if (!sentinel) return;
+
+  if (feedPaginationState.observer) {
+    feedPaginationState.observer.disconnect();
+    feedPaginationState.observer = null;
+  }
+
+  if ('IntersectionObserver' in window) {
+    feedPaginationState.observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          loadMoreFeedMoments();
+        }
+      },
+      { root: null, rootMargin: '320px 0px', threshold: 0.01 }
+    );
+    feedPaginationState.observer.observe(sentinel);
+  }
+
+  if (!feedPaginationState.scrollListenerBound) {
+    feedPaginationState.scrollListenerBound = true;
+    window.addEventListener('scroll', () => {
+      if (activeTab !== 'feed') return;
+      const docEl = document.documentElement;
+      const remaining = docEl.scrollHeight - (window.scrollY + window.innerHeight);
+      if (remaining < 360) {
+        loadMoreFeedMoments();
+      }
+    }, { passive: true });
+  }
+}
+
 function changeFeedFilter(filter, options = {}) {
   const { persist = true, immediateIndicator = false } = options;
   currentFeedFilter = filter;
   if (persist) saveState(LOCKET_STORAGE_KEYS.feedFilter, filter);
   applyFeedFilterVisual(filter, immediateIndicator);
-  loadFeed();
+  loadFeed(true);
 }
 
-async function loadFeed() {
+async function loadFeed(reset = true) {
+  if (!reset) {
+    return loadMoreFeedMoments();
+  }
+
   const container = document.getElementById('feed-container');
+  const sentinel = document.getElementById('feed-load-more-sentinel');
+  if (!container) return;
+
+  const seq = ++feedPaginationState.requestSeq;
+  feedPaginationState.filter = currentFeedFilter;
+  feedPaginationState.page = 1;
+  feedPaginationState.hasMore = false;
+  feedPaginationState.nextPageToken = null;
+  feedPaginationState.isLoading = true;
+  feedPaginationState.loadedIds.clear();
+
   container.innerHTML = renderFeedSkeleton(6);
+  if (sentinel) sentinel.innerHTML = '';
 
-  let endpoint = '/api/locket/moments/feed';
-  if (currentFeedFilter === 'my') endpoint = '/api/locket/moments/my';
-  if (currentFeedFilter === 'rollcall') endpoint = '/api/locket/moments/rollcall';
+  const baseEndpoint = getFeedEndpointForFilter(currentFeedFilter);
+  const endpoint = currentFeedFilter === 'rollcall'
+    ? baseEndpoint
+    : `${baseEndpoint}?limit=${feedPaginationState.limit}&page=1`;
 
-  const res = await apiFetch(endpoint);
-  if (!res || !res.success || !res.data || !res.data.length) {
-    container.innerHTML = `
-      <div class="col-span-full py-16 text-center text-gray-500 space-y-2">
-        <i data-lucide="image-off" class="w-12 h-12 mx-auto text-gray-600"></i>
-        <p class="text-sm font-semibold">Chưa có khoảnh khắc nào</p>
-        <p class="text-xs text-gray-600">Hãy là người đầu tiên đăng khoảnh khắc cho bạn bè xem nhé!</p>
-        <button onclick="switchTab('post')" class="mt-4 px-4 py-2 rounded-xl btn-locket text-xs font-bold">Đăng khoảnh khắc ngay</button>
-      </div>
-    `;
+  try {
+    const res = await apiFetch(endpoint);
+    if (seq !== feedPaginationState.requestSeq) return;
+
+    if (!res || !res.success || !res.data || !res.data.length) {
+      container.innerHTML = `
+        <div class="col-span-full py-16 text-center text-gray-500 space-y-2">
+          <i data-lucide="image-off" class="w-12 h-12 mx-auto text-gray-600"></i>
+          <p class="text-sm font-semibold">Chưa có khoảnh khắc nào</p>
+          <p class="text-xs text-gray-600">Hãy là người đầu tiên đăng khoảnh khắc cho bạn bè xem nhé!</p>
+          <button onclick="switchTab('post')" class="mt-4 px-4 py-2 rounded-xl btn-locket text-xs font-bold">Đăng khoảnh khắc ngay</button>
+        </div>
+      `;
+      feedPaginationState.hasMore = false;
+      feedPaginationState.nextPageToken = null;
+      if (sentinel) sentinel.innerHTML = '';
+      lucide.createIcons();
+      return;
+    }
+
+    const items = [];
+    for (const moment of res.data) {
+      const mid = getMomentUniqueId(moment);
+      if (mid) {
+        if (feedPaginationState.loadedIds.has(mid)) continue;
+        feedPaginationState.loadedIds.add(mid);
+      }
+      items.push(moment);
+    }
+
+    const pg = res.pagination || {};
+    feedPaginationState.page = pg.page || 1;
+    feedPaginationState.hasMore = currentFeedFilter !== 'rollcall' && Boolean(pg.hasMore);
+    feedPaginationState.nextPageToken = pg.nextPageToken || null;
+
+    container.innerHTML = items.map(moment => renderMomentCard(moment)).join('');
     lucide.createIcons();
+    feedPaginationState.isLoading = false;
+    renderFeedPaginationFooter();
+    initFeedInfiniteScroll();
+  } finally {
+    if (seq === feedPaginationState.requestSeq) {
+      feedPaginationState.isLoading = false;
+      renderFeedPaginationFooter();
+    }
+  }
+}
+
+async function loadMoreFeedMoments() {
+  if (
+    feedPaginationState.isLoading ||
+    !feedPaginationState.hasMore ||
+    currentFeedFilter === 'rollcall' ||
+    feedPaginationState.filter !== currentFeedFilter ||
+    activeTab !== 'feed'
+  ) {
     return;
   }
 
-  container.innerHTML = res.data.map(moment => renderMomentCard(moment)).join('');
-  lucide.createIcons();
+  const container = document.getElementById('feed-container');
+  if (!container) return;
+
+  const seq = feedPaginationState.requestSeq;
+  const nextPage = feedPaginationState.page + 1;
+  feedPaginationState.isLoading = true;
+  renderFeedPaginationFooter();
+
+  // Thêm skeleton card ở cuối lưới khi đang tải trang tiếp theo
+  const temp = document.createElement('div');
+  temp.innerHTML = renderFeedSkeleton(3);
+  Array.from(temp.children).forEach(el => {
+    el.classList.add('feed-append-skeleton-card');
+    container.appendChild(el);
+  });
+
+  const baseEndpoint = getFeedEndpointForFilter(currentFeedFilter);
+  const params = new URLSearchParams({
+    limit: String(feedPaginationState.limit),
+    page: String(nextPage)
+  });
+  if (feedPaginationState.nextPageToken) {
+    params.set('pageToken', feedPaginationState.nextPageToken);
+  }
+
+  try {
+    const res = await apiFetch(`${baseEndpoint}?${params.toString()}`);
+    container.querySelectorAll('.feed-append-skeleton-card').forEach(el => el.remove());
+
+    if (seq !== feedPaginationState.requestSeq) return;
+    if (!res || !res.success || !Array.isArray(res.data)) {
+      return;
+    }
+
+    const newItems = [];
+    for (const moment of res.data) {
+      const mid = getMomentUniqueId(moment);
+      if (mid) {
+        if (feedPaginationState.loadedIds.has(mid)) continue;
+        feedPaginationState.loadedIds.add(mid);
+      }
+      newItems.push(moment);
+    }
+
+    if (newItems.length > 0) {
+      container.insertAdjacentHTML('beforeend', newItems.map(m => renderMomentCard(m)).join(''));
+      lucide.createIcons();
+    }
+
+    const pg = res.pagination || {};
+    feedPaginationState.page = pg.page || nextPage;
+    // Dừng phân trang nếu không còn hasMore hoặc server trả 0 phần tử mới
+    feedPaginationState.hasMore = Boolean(pg.hasMore) && (res.data.length > 0);
+    feedPaginationState.nextPageToken = pg.nextPageToken || null;
+  } finally {
+    container.querySelectorAll('.feed-append-skeleton-card').forEach(el => el.remove());
+    if (seq === feedPaginationState.requestSeq) {
+      feedPaginationState.isLoading = false;
+      renderFeedPaginationFooter();
+    }
+  }
 }
 
 function formatMomentTime(dateStr) {
@@ -843,6 +1185,37 @@ function formatMomentTime(dateStr) {
   return `${d.getDate()}/${d.getMonth()+1} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 
+function extractMomentPillInfo(moment) {
+  const pill = moment?.pill_info || null;
+  const overlayFirst = (Array.isArray(moment?.overlays) && moment.overlays.length > 0) ? moment.overlays[0] : null;
+  const overlayData = overlayFirst?.data || {};
+
+  const text = pill?.text || overlayData?.text || overlayFirst?.alt_text || moment?.caption || '';
+  const rawIcon = pill?.icon || overlayData?.icon || overlayFirst?.icon || '';
+  const icon = (typeof rawIcon === 'object' && rawIcon !== null)
+    ? (rawIcon.data || '')
+    : (typeof rawIcon === 'string' ? rawIcon : '');
+
+  const colors = (pill?.colors && Array.isArray(pill.colors) && pill.colors.length)
+    ? pill.colors
+    : (overlayData?.background?.colors && Array.isArray(overlayData.background.colors) && overlayData.background.colors.length)
+      ? overlayData.background.colors
+      : null;
+
+  const textColor = pill?.text_color || overlayData?.text_color || '#FFFFFF';
+  return { text, icon, colors, textColor };
+}
+
+function buildPillBackgroundStyle(colors) {
+  if (Array.isArray(colors) && colors.length >= 2) {
+    return `background: linear-gradient(135deg, ${colors.join(', ')});`;
+  }
+  if (Array.isArray(colors) && colors.length === 1) {
+    return `background: ${colors[0]};`;
+  }
+  return 'background: rgba(0,0,0,0.85);';
+}
+
 function renderMomentCard(moment) {
   const myLocketUid = (activeLocketAccount && (activeLocketAccount.locket_uid || activeLocketAccount.id)) || '';
   const isMe = moment.is_me === true || (myLocketUid && (moment.user === myLocketUid || moment.user_uid === myLocketUid));
@@ -853,32 +1226,10 @@ function renderMomentCard(moment) {
 
   // Caption Pill / Gradient Pill
   let pillHtml = '';
-  const pill = moment.pill_info;
-  const overlayFirst = (moment.overlays && moment.overlays.length > 0) ? moment.overlays[0] : null;
-  const overlayData = overlayFirst?.data || {};
-
-  const text = pill?.text || overlayData?.text || overlayFirst?.alt_text || moment.caption || '';
-  
-  // Icon can be string or object { data: '🎵', type: 'emoji' }
-  const rawIcon = pill?.icon || overlayData?.icon || overlayFirst?.icon || '';
-  const icon = (typeof rawIcon === 'object' && rawIcon !== null) ? (rawIcon.data || '') : (typeof rawIcon === 'string' ? rawIcon : '');
-
-  // Colors can be in pill.colors or overlayData.background.colors
-  const colors = (pill?.colors && Array.isArray(pill.colors) && pill.colors.length)
-    ? pill.colors
-    : (overlayData?.background?.colors && Array.isArray(overlayData.background.colors) && overlayData.background.colors.length)
-      ? overlayData.background.colors
-      : null;
-
-  const textColor = pill?.text_color || overlayData?.text_color || '#FFFFFF';
+  const { text, icon, colors, textColor } = extractMomentPillInfo(moment);
 
   if (text) {
-    let bgStyle = 'background: rgba(0,0,0,0.85);';
-    if (colors && colors.length >= 2) {
-      bgStyle = `background: linear-gradient(135deg, ${colors.join(', ')});`;
-    } else if (colors && colors.length === 1) {
-      bgStyle = `background: ${colors[0]};`;
-    }
+    const bgStyle = buildPillBackgroundStyle(colors);
     const colorStyle = `color: ${textColor};`;
 
     pillHtml = `
@@ -1165,6 +1516,20 @@ function closeViewersModal() {
 }
 
 // ================= 5. TAB 2: ĐĂNG KHOẢNH KHẮC & 158 PRESETS =================
+let lastAutoFilledCaption = null;
+
+function markCaptionManualInput() {
+  lastAutoFilledCaption = null;
+}
+
+function setAutoFilledCaption(text) {
+  const captionInput = document.getElementById('post-caption-input');
+  if (captionInput) {
+    captionInput.value = text || '';
+  }
+  lastAutoFilledCaption = (text || '').trim() || null;
+}
+
 async function loadPresets() {
   const res = await apiFetch('/api/locket/moments/presets');
   if (res && res.success && res.data.presets) {
@@ -1181,12 +1546,14 @@ async function loadPresets() {
 function renderCategories() {
   const container = document.getElementById('presets-categories');
   const total = Object.keys(allPresets).length;
-  let html = `<button onclick="selectCategory('all')" id="cat-all" class="cat-btn px-3 py-1 rounded-full text-[11px] font-bold liquid-pill-active whitespace-nowrap">Tất cả (${total})</button>`;
+  let html = `<button type="button" data-category="all" onclick="selectCategory('all')" id="cat-all" class="cat-btn px-3 py-1 rounded-full text-[11px] font-bold liquid-pill-active whitespace-nowrap">Tất cả (${total})</button>`;
   
   allCategories.forEach(cat => {
+    const safeCatAttr = escapeHtml(cat);
+    const safeCatId = `cat-${cat.replace(/[^a-zA-Z0-9_-]+/g, '_')}`;
     html += `
-      <button onclick="selectCategory('${cat}')" id="cat-${cat.replace(/\s+/g, '_')}" class="cat-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-300 hover:text-white liquid-btn whitespace-nowrap">
-        ${cat}
+      <button type="button" data-category="${safeCatAttr}" onclick="selectCategory(this.dataset.category)" id="${safeCatId}" class="cat-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-300 hover:text-white liquid-btn whitespace-nowrap">
+        ${escapeHtml(cat)}
       </button>
     `;
   });
@@ -1199,7 +1566,9 @@ function selectCategory(cat, persist = true) {
   document.querySelectorAll('.cat-btn').forEach(btn => {
     btn.className = "cat-btn px-3 py-1 rounded-full text-[11px] font-semibold text-gray-300 hover:text-white liquid-btn whitespace-nowrap";
   });
-  const activeBtn = cat === 'all' ? document.getElementById('cat-all') : document.getElementById(`cat-${cat.replace(/\s+/g, '_')}`);
+  const activeBtn = cat === 'all'
+    ? document.getElementById('cat-all')
+    : Array.from(document.querySelectorAll('.cat-btn')).find(b => b.dataset.category === cat);
   if (activeBtn) {
     activeBtn.className = "cat-btn px-3 py-1 rounded-full text-[11px] font-bold liquid-pill-active whitespace-nowrap";
   }
@@ -1212,7 +1581,7 @@ function filterPresets() {
 
 function renderPresets() {
   const container = document.getElementById('presets-grid');
-  const search = document.getElementById('preset-search-input').value.toLowerCase().trim();
+  const search = (document.getElementById('preset-search-input')?.value || '').toLowerCase().trim();
 
   const filteredKeys = Object.keys(allPresets).filter(key => {
     const p = allPresets[key];
@@ -1220,6 +1589,11 @@ function renderPresets() {
     const matchSearch = !search || key.toLowerCase().includes(search) || (p.text && p.text.toLowerCase().includes(search));
     return matchCategory && matchSearch;
   });
+
+  if (!filteredKeys.length) {
+    container.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-gray-400">Không tìm thấy mẫu phù hợp với "${escapeHtml(search)}"</div>`;
+    return;
+  }
 
   container.innerHTML = filteredKeys.map(key => {
     const p = allPresets[key];
@@ -1230,13 +1604,13 @@ function renderPresets() {
     const color = p.text_color || '#FFFFFF';
 
     return `
-      <button onclick="selectPreset('${key}')" 
+      <button type="button" data-preset-key="${escapeHtml(key)}" onclick="selectPreset(this.dataset.presetKey)" 
               class="p-2.5 rounded-xl border ${isSelected ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-white/[0.08] hover:border-white/20'} flex flex-col justify-between text-left transition h-16 relative overflow-hidden"
               style="background: ${bg}; color: ${color};">
-        <span class="text-[9px] uppercase font-bold tracking-wider opacity-60">${key}</span>
-        <div class="flex items-center gap-1 text-xs font-bold truncate">
-          ${p.icon ? `<span>${p.icon}</span>` : ''}
-          <span class="truncate">${p.text || key}</span>
+        <span class="text-[9px] uppercase font-bold tracking-wider opacity-60 truncate w-full">${escapeHtml(key)}</span>
+        <div class="flex items-center gap-1 text-xs font-bold truncate w-full">
+          ${p.icon ? `<span>${escapeHtml(p.icon)}</span>` : ''}
+          <span class="truncate">${escapeHtml(p.text || key)}</span>
         </div>
         ${isSelected ? '<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400"></span>' : ''}
       </button>
@@ -1251,10 +1625,7 @@ function getFormattedBrowserTime() {
 
 function refreshBrowserTime() {
   const timeStr = getFormattedBrowserTime();
-  const captionInput = document.getElementById('post-caption-input');
-  if (captionInput) {
-    captionInput.value = timeStr;
-  }
+  setAutoFilledCaption(timeStr);
   if (allPresets['browser_time']) {
     allPresets['browser_time'].text = timeStr;
   }
@@ -1263,10 +1634,7 @@ function refreshBrowserTime() {
 }
 
 function setQuickLocation(cityName) {
-  const captionInput = document.getElementById('post-caption-input');
-  if (captionInput) {
-    captionInput.value = cityName;
-  }
+  setAutoFilledCaption(cityName);
   updateLivePreview();
   showToast(`Đã chọn vị trí: ${cityName} 📍`, 'info');
 }
@@ -1294,10 +1662,7 @@ async function getBrowserGPSLocation() {
           const data = await resp.json();
           const addr = data.address || {};
           const city = addr.city || addr.town || addr.county || addr.suburb || addr.state_district || addr.state || 'Vị trí hiện tại';
-          const captionInput = document.getElementById('post-caption-input');
-          if (captionInput) {
-            captionInput.value = city;
-          }
+          setAutoFilledCaption(city);
           if (allPresets['browser_location_gps']) {
             allPresets['browser_location_gps'].text = city;
           }
@@ -1323,37 +1688,52 @@ async function getBrowserGPSLocation() {
 
 function fallbackLocation(lat, lon) {
   const coordStr = `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
-  const captionInput = document.getElementById('post-caption-input');
-  if (captionInput) {
-    captionInput.value = coordStr;
-  }
+  setAutoFilledCaption(coordStr);
   updateLivePreview();
   showToast(`Tọa độ GPS: ${coordStr}`, 'info');
 }
 
 function selectPreset(key) {
+  if (!key || !allPresets[key]) return;
   selectedPresetKey = key;
+
+  // Tắt Custom Gradient nếu đang bật để preset được chọn hiển thị & đăng đúng ngay lập tức
+  const customToggle = document.getElementById('custom-gradient-toggle');
+  if (customToggle && customToggle.checked) {
+    customToggle.checked = false;
+    const customBox = document.getElementById('custom-gradient-box');
+    if (customBox) customBox.classList.add('hidden');
+  }
+
   renderPresets();
   const p = allPresets[key] || {};
   const captionInput = document.getElementById('post-caption-input');
 
+  // Nếu ô caption chỉ đang giữ chữ tự điền từ preset trước (chưa gõ tay) -> xóa để dùng mẫu mới
+  if (captionInput && lastAutoFilledCaption !== null && captionInput.value.trim() === lastAutoFilledCaption) {
+    captionInput.value = '';
+    lastAutoFilledCaption = null;
+  }
+
   // Dynamic Time presets
-  if (key === 'browser_time' || key === 'browser_time_sunset' || key === 'browser_time_night') {
+  if (key === 'browser_time' || key === 'browser_time_sunset' || key === 'browser_time_night' || key === 'time') {
     const timeStr = getFormattedBrowserTime();
-    if (captionInput) captionInput.value = timeStr;
+    setAutoFilledCaption(timeStr);
     p.text = timeStr;
-  } else if (key === 'browser_location_gps') {
+  } else if (key === 'browser_location_gps' || key === 'location') {
     getBrowserGPSLocation();
   } else if (key.startsWith('location_')) {
     if (captionInput && p.text) {
-      captionInput.value = p.text;
+      setAutoFilledCaption(p.text);
     }
   } else if (key === 'spotify_music' || key === 'spotify_vibes' || key === 'spotify_chill' || key === 'spotify_acoustic') {
     if (!selectedSpotifyTrack) {
       openSpotifyModal();
+    } else if (captionInput && allPresets['spotify_music']?.text) {
+      setAutoFilledCaption(allPresets['spotify_music'].text);
     }
   } else {
-    if (captionInput && !captionInput.value) {
+    if (captionInput) {
       captionInput.placeholder = p.text ? `Mẫu: "${p.text}" (Nhập nếu muốn đổi)...` : 'Nhập caption tùy thích...';
     }
   }
@@ -1388,19 +1768,21 @@ function updateLivePreview() {
     pill.style.background = `linear-gradient(135deg, ${c1}, ${c2})`;
     pill.style.color = textColor;
     pillIcon.textContent = emoji || '✨';
+    pillIcon.classList.toggle('hidden', !(emoji || '✨'));
     pillText.textContent = customCaption || 'Custom Gradient';
   } else {
     const p = allPresets[selectedPresetKey] || {};
-    if (p.colors && p.colors.length >= 2) {
-      pill.style.background = `linear-gradient(135deg, ${p.colors.join(', ')})`;
-    } else if (p.colors && p.colors.length === 1) {
-      pill.style.background = p.colors[0];
-    } else {
-      pill.style.background = 'rgba(26, 30, 38, 0.95)';
-    }
+    pill.style.background = buildPillBackgroundStyle(p.colors).replace(/^background:\s*/, '').replace(/;$/, '');
     pill.style.color = p.text_color || '#FFFFFF';
-    pillIcon.textContent = p.icon || '';
+    const resolvedIcon = p.icon || '';
+    pillIcon.textContent = resolvedIcon;
+    pillIcon.classList.toggle('hidden', !resolvedIcon);
     pillText.textContent = customCaption || p.text || 'Locket';
+  }
+
+  const quickCap = document.getElementById('quick-photo-caption');
+  if (quickCap && document.activeElement !== quickCap) {
+    quickCap.value = document.getElementById('post-caption-input')?.value || '';
   }
 }
 
@@ -1414,19 +1796,21 @@ function applyUploadModeVisual(mode, immediate = false) {
   if (mode === 'file') {
     if (fileZone) fileZone.classList.remove('hidden');
     if (webcamZone) webcamZone.classList.add('hidden');
+    disableScreenFlash();
+    if (isCameraTrueFullscreen) toggleCameraFullscreen(false);
     if (btnFile) {
-      btnFile.className = "px-3.5 py-1.5 rounded-full text-xs font-bold liquid-text-active transition";
+      btnFile.className = "px-3 py-1 rounded-full text-[11px] font-bold liquid-text-active transition";
       moveLiquidIndicator('upload-mode-bar', btnFile, 'amber', immediate);
     }
-    if (btnWebcam) btnWebcam.className = "px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition";
+    if (btnWebcam) btnWebcam.className = "px-3 py-1 rounded-full text-[11px] font-medium text-gray-300 hover:text-white transition";
   } else {
     if (fileZone) fileZone.classList.add('hidden');
     if (webcamZone) webcamZone.classList.remove('hidden');
     if (btnWebcam) {
-      btnWebcam.className = "px-3.5 py-1.5 rounded-full text-xs font-bold liquid-text-active transition";
+      btnWebcam.className = "px-3 py-1 rounded-full text-[11px] font-bold liquid-text-active transition";
       moveLiquidIndicator('upload-mode-bar', btnWebcam, 'amber', immediate);
     }
-    if (btnFile) btnFile.className = "px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition";
+    if (btnFile) btnFile.className = "px-3 py-1 rounded-full text-[11px] font-medium text-gray-300 hover:text-white transition";
   }
 }
 
@@ -1473,6 +1857,8 @@ function applyWebcamModeVisual(mode, immediate = false) {
   const btnVideo = document.getElementById('webcam-mode-video');
   const snapBtn = document.getElementById('btn-webcam-photo-snap');
   const recordBtn = document.getElementById('btn-webcam-video-record');
+  const miniVideoBtn = document.getElementById('btn-switch-to-video-mini');
+  const miniPhotoBtn = document.getElementById('btn-switch-to-photo-mini');
   const hint = document.getElementById('webcam-mode-hint');
 
   if (mode === 'photo') {
@@ -1481,49 +1867,255 @@ function applyWebcamModeVisual(mode, immediate = false) {
       moveLiquidIndicator('webcam-mode-bar', btnPhoto, 'amber', immediate);
     }
     if (btnVideo) btnVideo.className = "px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition";
-    if (snapBtn) snapBtn.classList.remove('hidden');
+    if (snapBtn) {
+      snapBtn.classList.remove('hidden', 'quicktake-recording');
+    }
+    if (miniVideoBtn) miniVideoBtn.classList.remove('hidden');
     if (recordBtn) recordBtn.classList.add('hidden');
-    if (hint) hint.textContent = 'Nhấn nút tròn giữa để chụp ảnh tức thì hoặc chuyển sang Quay video (tối đa 30s)';
+    if (miniPhotoBtn) miniPhotoBtn.classList.add('hidden');
+    if (hint) hint.textContent = 'Chạm nút tròn trắng để chụp • Giữ lâu để quay video ngay • Kéo 2 ngón để zoom';
   } else {
     if (btnVideo) {
       btnVideo.className = "px-4 py-1.5 rounded-full text-xs font-bold liquid-text-active flex items-center gap-1.5 transition";
       moveLiquidIndicator('webcam-mode-bar', btnVideo, 'amber', immediate);
     }
     if (btnPhoto) btnPhoto.className = "px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition";
-    if (snapBtn) snapBtn.classList.add('hidden');
-    if (recordBtn) recordBtn.classList.remove('hidden');
-    if (hint) hint.textContent = 'Nhấn nút đỏ giữa để quay clip ngắn (tối đa 30s) kèm âm thanh';
+    // Trong lúc đang giữ tay QuickTake -> giữ nguyên nút snapBtn hiển thị và biến hình thành nút đỏ quay để tránh trình duyệt hủy touch/pointer!
+    if (isQuickTakeHolding) {
+      if (snapBtn) snapBtn.classList.add('quicktake-recording');
+      if (miniVideoBtn) miniVideoBtn.classList.add('hidden');
+      if (recordBtn) recordBtn.classList.add('hidden');
+      if (miniPhotoBtn) miniPhotoBtn.classList.add('hidden');
+      if (hint) hint.textContent = 'Đang quay video... Thả tay để dừng quay';
+    } else {
+      if (snapBtn) {
+        snapBtn.classList.add('hidden');
+        snapBtn.classList.remove('quicktake-recording');
+      }
+      if (miniVideoBtn) miniVideoBtn.classList.add('hidden');
+      if (recordBtn) recordBtn.classList.remove('hidden');
+      if (miniPhotoBtn) miniPhotoBtn.classList.remove('hidden');
+      if (hint) hint.textContent = 'Nhấn nút đỏ để quay clip (tối đa 30s) hoặc chạm nút trắng nhỏ để về Chụp ảnh';
+    }
   }
 }
 
 function setWebcamMode(mode, options = {}) {
-  const { persist = true, immediateIndicator = false } = options;
-  if (webcamMode === mode && persist) return;
+  const { persist = true, immediateIndicator = false, keepRecording = false, skipIcons = false } = options;
+  if (webcamMode === mode && persist && !keepRecording) return;
   webcamMode = mode;
   if (persist) saveState(LOCKET_STORAGE_KEYS.webcamMode, mode);
 
-  // Dừng quay nếu đang dở dang
-  if (mediaRecorder && mediaRecorder.state === 'recording') {
-    stopWebcamRecording(false);
+  if (!keepRecording) {
+    // Dừng quay nếu đang dở dang
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      stopWebcamRecording(false);
+    }
+    retakeWebcamPhoto();
+    retakeWebcamRecording();
   }
-  retakeWebcamRecording();
 
   applyWebcamModeVisual(mode, immediateIndicator);
 
-  if (mode === 'video' && webcamStream && webcamStream.getAudioTracks().length === 0) {
-    startWebcam();
+  if (webcamStream) {
+    webcamStream.getAudioTracks().forEach(track => {
+      track.enabled = (mode === 'video');
+    });
+    if (mode === 'video' && webcamStream.getAudioTracks().length === 0 && !keepRecording) {
+      startWebcam();
+    }
   }
-  lucide.createIcons();
+  if (!skipIcons) {
+    lucide.createIcons();
+  }
 }
 
 let isStartingWebcam = false;
+let hwZoomTimer = null;
+let lastAppliedHwZoom = null;
+let focusRingTimeout = null;
+const cameraCapabilitiesState = {
+  minHwZoom: 1,
+  maxHwZoom: 1,
+  hasSub1HwZoom: false,
+  supportsHwZoom: false,
+  ultraWideDeviceId: null,
+  wideDeviceId: null,
+  usingUltraWideDevice: false,
+  supportsContinuousFocus: false,
+  supportsSingleShotFocus: false,
+  supportsPointsOfInterest: false
+};
 
-async function startWebcam() {
+function isSub1ZoomSupported() {
+  return Boolean(
+    cameraCapabilitiesState.hasSub1HwZoom ||
+    (currentFacingMode === 'environment' && cameraCapabilitiesState.ultraWideDeviceId)
+  );
+}
+
+function getCameraZoomBreakdown() {
+  // Khi dùng ống kính góc siêu rộng (ultraWideDeviceId) ở mức < 0.85x, ống kính vật lý tự đảm nhiệm 0.5x nên digitalScale = 1
+  if (cameraCapabilitiesState.usingUltraWideDevice && camZoom < 0.85) {
+    return {
+      hwZoom: 1,
+      digitalScale: 1
+    };
+  }
+  // Nếu phần cứng hỗ trợ zoom quang/ISP (kể cả < 1x hoặc > 1x), ưu tiên phần cứng trước để giữ độ nét tối đa
+  if (cameraCapabilitiesState.supportsHwZoom) {
+    const hw = Math.max(
+      cameraCapabilitiesState.minHwZoom,
+      Math.min(cameraCapabilitiesState.maxHwZoom, camZoom)
+    );
+    const digital = hw > 0 ? Math.max(1, camZoom / hw) : 1;
+    return { hwZoom: hw, digitalScale: digital };
+  }
+  // Camera đơn/webcam: KHÔNG bao giờ thu nhỏ digitalScale < 1 để tránh đen viền khung hình
+  return {
+    hwZoom: 1,
+    digitalScale: Math.max(1, camZoom)
+  };
+}
+
+function syncZoomAvailabilityUI() {
+  const chip05 = document.querySelector('.webcam-zoom-chip[data-zoom="0.5"]');
+  const supported = isSub1ZoomSupported();
+  if (chip05) {
+    chip05.title = supported
+      ? 'Chuyển góc siêu rộng 0.5x'
+      : 'Camera hiện tại chỉ hỗ trợ từ 1x trở lên';
+    chip05.classList.toggle('opacity-40', !supported && Math.abs(camZoom - 0.5) > 0.08);
+  }
+}
+
+async function applyOptimalCameraFocusAndQuality(videoTrack) {
+  if (!videoTrack || typeof videoTrack.getCapabilities !== 'function') return;
+  try {
+    const caps = videoTrack.getCapabilities() || {};
+    cameraCapabilitiesState.supportsContinuousFocus = Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous');
+    cameraCapabilitiesState.supportsSingleShotFocus = Array.isArray(caps.focusMode) && caps.focusMode.includes('single-shot');
+    cameraCapabilitiesState.supportsPointsOfInterest = Boolean(caps.pointsOfInterest);
+
+    if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
+      cameraCapabilitiesState.minHwZoom = caps.zoom.min;
+      cameraCapabilitiesState.maxHwZoom = caps.zoom.max;
+      cameraCapabilitiesState.supportsHwZoom = caps.zoom.max > caps.zoom.min || caps.zoom.min < 1;
+      cameraCapabilitiesState.hasSub1HwZoom = caps.zoom.min <= 0.75;
+    } else {
+      cameraCapabilitiesState.minHwZoom = 1;
+      cameraCapabilitiesState.maxHwZoom = 1;
+      cameraCapabilitiesState.supportsHwZoom = false;
+      cameraCapabilitiesState.hasSub1HwZoom = false;
+    }
+
+    const adv = {};
+    if (cameraCapabilitiesState.supportsContinuousFocus) adv.focusMode = 'continuous';
+    if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous')) adv.exposureMode = 'continuous';
+    if (Array.isArray(caps.whiteBalanceMode) && caps.whiteBalanceMode.includes('continuous')) adv.whiteBalanceMode = 'continuous';
+
+    if (Object.keys(adv).length > 0) {
+      await videoTrack.applyConstraints({ advanced: [adv] });
+    }
+  } catch (err) {
+    console.warn('applyOptimalCameraFocusAndQuality warning:', err.message);
+  }
+}
+
+async function discoverUltraWideRearLens(videoTrack) {
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') return;
+  if (currentFacingMode !== 'environment') {
+    cameraCapabilitiesState.ultraWideDeviceId = null;
+    cameraCapabilitiesState.usingUltraWideDevice = false;
+    return;
+  }
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const videoInputs = devices.filter(d => d.kind === 'videoinput');
+    const activeId = videoTrack?.getSettings?.().deviceId || null;
+
+    const ultraWide = videoInputs.find(d =>
+      /ultra[\s_-]*wide|ultrawide|0\.5x?|siêu\s*rộng/i.test(d.label || '') &&
+      !/front|trước|selfie/i.test(d.label || '')
+    );
+    const wide = videoInputs.find(d =>
+      !/ultra[\s_-]*wide|ultrawide|0\.5x?|tele|zoom|macro|front|trước|selfie/i.test(d.label || '') &&
+      (/back|rear|wide|camera\s*0|sau/i.test(d.label || '') || d.deviceId === activeId)
+    );
+
+    cameraCapabilitiesState.ultraWideDeviceId = ultraWide ? ultraWide.deviceId : null;
+    if (wide && wide.deviceId) {
+      cameraCapabilitiesState.wideDeviceId = wide.deviceId;
+    } else if (activeId && (!ultraWide || activeId !== ultraWide.deviceId)) {
+      cameraCapabilitiesState.wideDeviceId = activeId;
+    }
+    cameraCapabilitiesState.usingUltraWideDevice = Boolean(ultraWide && activeId && activeId === ultraWide.deviceId);
+  } catch (_) {}
+}
+
+function scheduleApplyHardwareZoom(hwZoom) {
+  if (!webcamStream || !cameraCapabilitiesState.supportsHwZoom) return;
+  if (lastAppliedHwZoom !== null && Math.abs(hwZoom - lastAppliedHwZoom) < 0.02) return;
+  if (hwZoomTimer) clearTimeout(hwZoomTimer);
+  hwZoomTimer = setTimeout(async () => {
+    const videoTrack = webcamStream?.getVideoTracks?.()[0];
+    if (!videoTrack || typeof videoTrack.applyConstraints !== 'function') return;
+    try {
+      await videoTrack.applyConstraints({ advanced: [{ zoom: hwZoom }] });
+      lastAppliedHwZoom = hwZoom;
+    } catch (_) {}
+  }, 30);
+}
+
+async function triggerCameraRefocus(normX = 0.5, normY = 0.5) {
+  const videoTrack = webcamStream?.getVideoTracks?.()[0];
+  if (!videoTrack || typeof videoTrack.applyConstraints !== 'function') return;
+  try {
+    if (cameraCapabilitiesState.supportsPointsOfInterest) {
+      await videoTrack.applyConstraints({
+        advanced: [{ pointsOfInterest: [{ x: normX, y: normY }] }]
+      });
+    }
+    if (cameraCapabilitiesState.supportsSingleShotFocus) {
+      await videoTrack.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] });
+      if (cameraCapabilitiesState.supportsContinuousFocus) {
+        setTimeout(() => {
+          const track = webcamStream?.getVideoTracks?.()[0];
+          if (track && track.readyState === 'live') {
+            track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+          }
+        }, 450);
+      }
+    } else if (cameraCapabilitiesState.supportsContinuousFocus) {
+      await videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+    }
+  } catch (_) {}
+}
+
+function showFocusRingAt(relX, relY) {
+  const ring = document.getElementById('webcam-focus-ring');
+  if (!ring) return;
+  ring.style.left = `${relX}px`;
+  ring.style.top = `${relY}px`;
+  ring.classList.remove('hidden');
+  ring.style.opacity = '1';
+  ring.style.transform = 'scale(1.22)';
+  requestAnimationFrame(() => {
+    ring.style.transform = 'scale(1)';
+  });
+  if (focusRingTimeout) clearTimeout(focusRingTimeout);
+  focusRingTimeout = setTimeout(() => {
+    ring.style.opacity = '0';
+    setTimeout(() => ring.classList.add('hidden'), 180);
+  }, 900);
+}
+
+async function startWebcam(overrideDeviceId = null) {
   if (isStartingWebcam) return;
   isStartingWebcam = true;
   stopWebcam();
+  lastAppliedHwZoom = null;
   const video = document.getElementById('webcam-video');
-  const needAudio = (webcamMode === 'video');
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     isStartingWebcam = false;
@@ -1538,63 +2130,405 @@ async function startWebcam() {
     video.volume = 0;
   }
 
-  const videoConstraints = {
-    width: { ideal: 1080 },
-    height: { ideal: 1080 },
-    facingMode: currentFacingMode
+  // Yêu cầu độ phân giải gốc Full-HD / 4:3 sắc nét thay vì ép 1080x1080 dễ bị trình duyệt hạ xuống 480p mờ
+  const targetSource = overrideDeviceId
+    ? { deviceId: { exact: overrideDeviceId } }
+    : { facingMode: currentFacingMode };
+
+  const hdConstraints = {
+    ...targetSource,
+    width: { ideal: 1920, min: 720 },
+    height: { ideal: 1080, min: 720 },
+    frameRate: { ideal: 30, max: 60 }
   };
 
-  // Cấu hình âm thanh nâng cao: Khử tiếng vọng (echo cancellation), Khử ồn (noise suppression), Tự cân bằng âm lượng (auto gain control)
-  const audioConstraints = needAudio ? {
+  const fallbackVideoConstraints = {
+    ...targetSource,
+    width: { ideal: 1920 },
+    height: { ideal: 1080 }
+  };
+
+  // Cấu hình âm thanh nâng cao sẵn sàng cho QuickTake (giữ track audio tắt cho đến khi quay)
+  const audioConstraints = {
     echoCancellation: true,
     noiseSuppression: true,
     autoGainControl: true,
     channelCount: { ideal: 1 }
-  } : false;
+  };
 
   try {
     webcamStream = await navigator.mediaDevices.getUserMedia({
-      video: videoConstraints,
+      video: hdConstraints,
       audio: audioConstraints
     });
-    if (video) {
-      video.muted = true;
-      video.defaultMuted = true;
-      video.volume = 0;
-      video.srcObject = webcamStream;
-      video.style.transform = currentFacingMode === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
-    }
   } catch (err) {
-    console.warn('getUserMedia with facingMode & audio failed, trying fallbacks:', err.message);
+    console.warn('HD getUserMedia failed, trying standard HD fallback:', err.message);
     try {
-      webcamStream = await navigator.mediaDevices.getUserMedia({ 
-        video: videoConstraints, 
-        audio: needAudio ? true : false 
+      webcamStream = await navigator.mediaDevices.getUserMedia({
+        video: fallbackVideoConstraints,
+        audio: audioConstraints
       });
+    } catch (e1) {
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({
+          video: fallbackVideoConstraints,
+          audio: false
+        });
+      } catch (e2) {
+        try {
+          webcamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } catch (e3) {
+          showToast('Không thể mở camera webcam: ' + e3.message, 'error');
+        }
+      }
+    }
+  } finally {
+    if (webcamStream) {
+      webcamStream.getAudioTracks().forEach(t => { t.enabled = (webcamMode === 'video'); });
+      const videoTrack = webcamStream.getVideoTracks()[0];
+      if (videoTrack) {
+        await applyOptimalCameraFocusAndQuality(videoTrack);
+        await discoverUltraWideRearLens(videoTrack);
+      }
+      if (!isSub1ZoomSupported() && camZoom < 1) {
+        camZoom = 1;
+      }
       if (video) {
         video.muted = true;
         video.defaultMuted = true;
         video.volume = 0;
         video.srcObject = webcamStream;
-        video.style.transform = currentFacingMode === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
-      }
-    } catch (e2) {
-      try {
-        webcamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: needAudio ? true : false });
-        if (video) {
-          video.muted = true;
-          video.defaultMuted = true;
-          video.volume = 0;
-          video.srcObject = webcamStream;
-          video.style.transform = 'none';
-        }
-      } catch (e3) {
-        showToast('Không thể mở camera webcam: ' + e3.message, 'error');
+        applyWebcamVideoTransform();
       }
     }
-  } finally {
+    syncZoomAvailabilityUI();
     isStartingWebcam = false;
+    syncWebcamFlashState();
   }
+}
+
+function getEffectiveFlipH() {
+  // Cam trước mặc định soi gương (true); nhấn Lật ngang sẽ đảo trạng thái
+  return currentFacingMode === 'user' ? !camFlipH : camFlipH;
+}
+
+function applyWebcamVideoTransform(withTransition = true) {
+  const video = document.getElementById('webcam-video');
+  const sx = getEffectiveFlipH() ? -1 : 1;
+  const sy = camFlipV ? -1 : 1;
+  const { hwZoom, digitalScale } = getCameraZoomBreakdown();
+  if (cameraCapabilitiesState.supportsHwZoom) {
+    scheduleApplyHardwareZoom(hwZoom);
+  }
+  if (video) {
+    video.style.transitionDuration = withTransition ? '150ms' : '0ms';
+    video.style.transform = `scale(${digitalScale}) rotate(${camRotate}deg) scale(${sx}, ${sy})`;
+  }
+
+  const btnFlipH = document.getElementById('btn-cam-flip-h');
+  const btnFlipV = document.getElementById('btn-cam-flip-v');
+  const btnRotate = document.getElementById('btn-cam-rotate');
+  const btnReset = document.getElementById('btn-cam-reset-transform');
+  const rotateLabel = document.getElementById('webcam-rotate-label');
+  const zoomLabel = document.getElementById('webcam-zoom-label');
+  const badge = document.getElementById('webcam-transform-badge');
+
+  if (btnFlipH) btnFlipH.classList.toggle('liquid-transform-active', camFlipH);
+  if (btnFlipV) btnFlipV.classList.toggle('liquid-transform-active', camFlipV);
+  if (btnRotate) btnRotate.classList.toggle('liquid-transform-active', camRotate !== 0);
+  if (rotateLabel) rotateLabel.textContent = camRotate ? `Xoay ${camRotate}°` : 'Xoay 90°';
+
+  const zoomFormatted = `${Number(camZoom.toFixed(1))}x`;
+  if (zoomLabel) zoomLabel.textContent = zoomFormatted;
+
+  document.querySelectorAll('.webcam-zoom-chip').forEach(chip => {
+    const val = parseFloat(chip.dataset.zoom);
+    const isMatch = Math.abs(camZoom - val) < 0.08;
+    if (isMatch) {
+      chip.className = "webcam-zoom-chip px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-black shadow transition";
+    } else {
+      chip.className = "webcam-zoom-chip px-2 py-0.5 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition";
+    }
+  });
+  syncZoomAvailabilityUI();
+
+  const hasTransform = camFlipH || camFlipV || camRotate !== 0 || Math.abs(camZoom - 1) > 0.02;
+  if (btnReset) btnReset.classList.toggle('hidden', !hasTransform);
+
+  if (badge) {
+    const parts = [];
+    if (camFlipH) parts.push('↔ Lật ngang');
+    if (camFlipV) parts.push('↕ Lật dọc');
+    if (camRotate) parts.push(`↻ ${camRotate}°`);
+    if (Math.abs(camZoom - 1) > 0.02) parts.push(zoomFormatted);
+    if (parts.length) {
+      badge.textContent = parts.join(' • ');
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+  }
+}
+
+function toggleWebcamFlipH() {
+  camFlipH = !camFlipH;
+  applyWebcamVideoTransform();
+  try { navigator.vibrate?.(10); } catch (_) {}
+}
+
+function toggleWebcamFlipV() {
+  camFlipV = !camFlipV;
+  applyWebcamVideoTransform();
+  try { navigator.vibrate?.(10); } catch (_) {}
+}
+
+function rotateWebcam() {
+  camRotate = (camRotate + 90) % 360;
+  applyWebcamVideoTransform();
+  try { navigator.vibrate?.(10); } catch (_) {}
+}
+
+function setWebcamZoom(val, withTransition = true) {
+  const rawVal = Number(val) || 1;
+  const sub1Ok = isSub1ZoomSupported();
+
+  // Tránh đen viền khi camera không có ống kính 0.5x thực tế
+  if (rawVal < 0.99 && !sub1Ok) {
+    camZoom = 1;
+    applyWebcamVideoTransform(withTransition);
+    if (withTransition && rawVal <= 0.6) {
+      showToast('Camera hiện tại không có ống kính 0.5x, giữ khung hình rộng nhất (1x)', 'info');
+    }
+    return;
+  }
+
+  const minZoom = sub1Ok ? 0.5 : 1;
+  const clamped = Math.max(minZoom, Math.min(3.0, rawVal));
+  const nextZoom = Math.round(clamped * 100) / 100;
+
+  // Chuyển qua ống kính góc siêu rộng nếu điện thoại tách 2 camera vật lý (Back Ultra Wide vs Wide)
+  if (!cameraCapabilitiesState.hasSub1HwZoom && cameraCapabilitiesState.ultraWideDeviceId && currentFacingMode === 'environment') {
+    const wantUltraWide = nextZoom < 0.85;
+    if (wantUltraWide && !cameraCapabilitiesState.usingUltraWideDevice && !isStartingWebcam) {
+      camZoom = nextZoom;
+      startWebcam(cameraCapabilitiesState.ultraWideDeviceId);
+      return;
+    }
+    if (!wantUltraWide && cameraCapabilitiesState.usingUltraWideDevice && !isStartingWebcam) {
+      camZoom = nextZoom;
+      startWebcam(cameraCapabilitiesState.wideDeviceId || null);
+      return;
+    }
+  }
+
+  camZoom = nextZoom;
+  applyWebcamVideoTransform(withTransition);
+}
+
+function cycleWebcamZoom() {
+  const levels = isSub1ZoomSupported() ? [0.5, 1, 1.5, 2, 3] : [1, 1.5, 2, 3];
+  let nextIdx = levels.findIndex(v => v > camZoom + 0.05);
+  if (nextIdx === -1) nextIdx = 0;
+  setWebcamZoom(levels[nextIdx], true);
+  try { navigator.vibrate?.(10); } catch (_) {}
+}
+
+function initCameraZoomGestures() {
+  const viewfinder = document.getElementById('webcam-viewfinder');
+  if (!viewfinder) return;
+
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
+  let isPinching = false;
+  let lastPinchAt = 0;
+
+  const getTouchDist = (t1, t2) => Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+
+  // Chạm vào khung ngắm để lấy nét (Tap-to-Focus)
+  viewfinder.addEventListener('click', (e) => {
+    if (isPinching || (Date.now() - lastPinchAt < 350)) return;
+    if (e.target.closest('button, input, a, #webcam-photo-preview-overlay, #webcam-recorded-preview-overlay, #webcam-zoom-pills')) return;
+    if (!webcamStream) return;
+    const rect = viewfinder.getBoundingClientRect();
+    const relX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const relY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    showFocusRingAt(relX, relY);
+
+    let normX = rect.width ? relX / rect.width : 0.5;
+    let normY = rect.height ? relY / rect.height : 0.5;
+    if (getEffectiveFlipH()) normX = 1 - normX;
+    if (camFlipV) normY = 1 - normY;
+    triggerCameraRefocus(normX, normY);
+    try { navigator.vibrate?.(8); } catch (_) {}
+  });
+
+  viewfinder.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      isPinching = true;
+      lastPinchAt = Date.now();
+      pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+      pinchStartZoom = camZoom;
+    }
+  }, { passive: true });
+
+  viewfinder.addEventListener('touchmove', (e) => {
+    if (!isPinching || e.touches.length !== 2 || !pinchStartDist) return;
+    e.preventDefault();
+    lastPinchAt = Date.now();
+    const dist = getTouchDist(e.touches[0], e.touches[1]);
+    const ratio = dist / pinchStartDist;
+    setWebcamZoom(pinchStartZoom * ratio, false);
+  }, { passive: false });
+
+  viewfinder.addEventListener('touchend', (e) => {
+    if (isPinching && e.touches.length < 2) {
+      isPinching = false;
+      lastPinchAt = Date.now();
+      pinchStartDist = 0;
+      applyWebcamVideoTransform(true);
+    }
+  }, { passive: true });
+
+  // Safari iOS native gesture events fallback
+  let gestureBaseZoom = 1;
+  viewfinder.addEventListener('gesturestart', (e) => {
+    e.preventDefault();
+    lastPinchAt = Date.now();
+    gestureBaseZoom = camZoom;
+  }, { passive: false });
+  viewfinder.addEventListener('gesturechange', (e) => {
+    e.preventDefault();
+    lastPinchAt = Date.now();
+    setWebcamZoom(gestureBaseZoom * e.scale, false);
+  }, { passive: false });
+  viewfinder.addEventListener('gestureend', (e) => {
+    e.preventDefault();
+    lastPinchAt = Date.now();
+    applyWebcamVideoTransform(true);
+  }, { passive: false });
+
+  // Desktop mouse wheel / trackpad pinch zoom inside viewfinder
+  viewfinder.addEventListener('wheel', (e) => {
+    // Chỉ chặn scroll khi đang thao tác zoom trong viewfinder
+    e.preventDefault();
+    const step = e.deltaY < 0 ? 0.1 : -0.1;
+    setWebcamZoom(camZoom + step, false);
+  }, { passive: false });
+}
+
+function resetWebcamTransform() {
+  camFlipH = false;
+  camFlipV = false;
+  camRotate = 0;
+  setWebcamZoom(1, true);
+  showToast('Đã đưa góc camera về mặc định', 'info');
+}
+
+function disableScreenFlash() {
+  document.body.classList.remove('screen-flash-active', 'screen-flash-pulse');
+}
+
+async function syncWebcamFlashState() {
+  const btn = document.getElementById('btn-webcam-flash');
+  const dot = document.getElementById('flash-status-dot');
+
+  if (btn) {
+    btn.classList.toggle('flash-on', camFlashEnabled);
+  }
+  if (dot) {
+    dot.classList.toggle('hidden', !camFlashEnabled);
+  }
+
+  // Cam trước -> Sáng toàn màn hình (Screen Flash) để quay/chụp mà vẫn thấy rõ cam & nút
+  if (camFlashEnabled && activeTab === 'post' && currentUploadMode === 'webcam' && currentFacingMode === 'user') {
+    document.body.classList.add('screen-flash-active');
+  } else {
+    disableScreenFlash();
+  }
+
+  // Cam sau -> Thử bật đèn Torch phần cứng nếu thiết bị hỗ trợ
+  if (webcamStream) {
+    const videoTrack = webcamStream.getVideoTracks()[0];
+    if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
+      try {
+        const caps = videoTrack.getCapabilities();
+        if (caps && 'torch' in caps) {
+          await videoTrack.applyConstraints({
+            advanced: [{ torch: Boolean(camFlashEnabled && currentFacingMode === 'environment') }]
+          });
+        }
+      } catch (_) {}
+    }
+  }
+}
+
+async function toggleWebcamFlash() {
+  camFlashEnabled = !camFlashEnabled;
+  await syncWebcamFlashState();
+  try { navigator.vibrate?.(12); } catch (_) {}
+  if (camFlashEnabled) {
+    showToast(
+      currentFacingMode === 'user'
+        ? 'Đã bật Flash màn hình (Cam trước)'
+        : 'Đã bật Flash Camera sau',
+      'info'
+    );
+  } else {
+    showToast('Đã tắt Flash', 'info');
+  }
+}
+
+function toggleCameraFullscreen(forceState = null) {
+  const zone = document.getElementById('webcam-zone');
+  const btn = document.getElementById('btn-camera-fullscreen');
+  if (!zone) return;
+
+  isCameraTrueFullscreen = forceState !== null ? Boolean(forceState) : !isCameraTrueFullscreen;
+  zone.classList.toggle('camera-true-fullscreen', isCameraTrueFullscreen);
+
+  if (btn) {
+    btn.innerHTML = isCameraTrueFullscreen
+      ? `<i data-lucide="minimize-2" class="w-4 h-4 text-amber-300"></i>`
+      : `<i data-lucide="maximize-2" class="w-4 h-4"></i>`;
+    btn.title = isCameraTrueFullscreen ? 'Thu nhỏ màn hình camera' : 'Phóng to toàn màn hình';
+    lucide.createIcons();
+  }
+
+  requestAnimationFrame(() => syncAllLiquidIndicators(true));
+}
+
+function scrollToPostComposer() {
+  if (isCameraTrueFullscreen) {
+    toggleCameraFullscreen(false);
+  }
+  const composer = document.getElementById('post-composer-section');
+  if (composer) {
+    composer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  setTimeout(() => {
+    const input = document.getElementById('post-caption-input');
+    if (input) input.focus({ preventScroll: true });
+  }, 350);
+}
+
+function syncQuickCaption(val) {
+  const mainInput = document.getElementById('post-caption-input');
+  if (mainInput && mainInput.value !== val) {
+    mainInput.value = val;
+    updateLivePreview();
+  }
+}
+
+function retakeWebcamPhoto() {
+  window.capturedWebcamBase64 = null;
+  const overlay = document.getElementById('webcam-photo-preview-overlay');
+  const quickCap = document.getElementById('quick-photo-caption');
+  const liveControls = document.getElementById('webcam-live-controls');
+  const transformBar = document.getElementById('webcam-transform-bar');
+  if (overlay) overlay.classList.add('hidden');
+  if (quickCap) quickCap.value = '';
+  if (liveControls) liveControls.classList.remove('hidden');
+  if (transformBar) transformBar.classList.remove('hidden');
 }
 
 async function flipWebcam() {
@@ -1604,6 +2538,24 @@ async function flipWebcam() {
 }
 
 function stopWebcam() {
+  disableScreenFlash();
+  if (hwZoomTimer) {
+    clearTimeout(hwZoomTimer);
+    hwZoomTimer = null;
+  }
+  if (focusRingTimeout) {
+    clearTimeout(focusRingTimeout);
+    focusRingTimeout = null;
+  }
+  lastAppliedHwZoom = null;
+  if (recordingCanvasAnimId) {
+    cancelAnimationFrame(recordingCanvasAnimId);
+    recordingCanvasAnimId = null;
+  }
+  if (recordingCanvasStream) {
+    recordingCanvasStream.getTracks().forEach(t => t.stop());
+    recordingCanvasStream = null;
+  }
   if (recordingTimer) {
     clearInterval(recordingTimer);
     recordingTimer = null;
@@ -1622,24 +2574,50 @@ function stopWebcam() {
   }
 }
 
+function drawTransformedSquareFrame(ctx, video, size) {
+  const vw = video.videoWidth || 1080;
+  const vh = video.videoHeight || 1080;
+  const baseCrop = Math.min(vw, vh);
+  const srcX = (vw - baseCrop) / 2;
+  const srcY = (vh - baseCrop) / 2;
+  const { digitalScale } = getCameraZoomBreakdown();
+  const safeScale = Math.max(1, digitalScale);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, size, size);
+  ctx.translate(size / 2, size / 2);
+  ctx.scale(safeScale, safeScale);
+  ctx.rotate((camRotate * Math.PI) / 180);
+  ctx.scale(getEffectiveFlipH() ? -1 : 1, camFlipV ? -1 : 1);
+  ctx.drawImage(video, srcX, srcY, baseCrop, baseCrop, -size / 2, -size / 2, size, size);
+  ctx.restore();
+}
+
 function captureWebcamSnapshot() {
   const video = document.getElementById('webcam-video');
   if (!video || !video.videoWidth) {
     showToast('Camera chưa sẵn sàng, vui lòng đợi giây lát...', 'error');
     return;
   }
-  const canvas = document.getElementById('webcam-canvas') || document.createElement('canvas');
-  canvas.width = video.videoWidth || 720;
-  canvas.height = video.videoHeight || 720;
-  const ctx = canvas.getContext('2d');
 
-  if (currentFacingMode === 'user') {
-    ctx.translate(canvas.width, 0);
-    ctx.scale(-1, 1);
+  // Nếu bật flash màn hình cam trước -> tăng sáng tức thời khi bấm chụp
+  if (camFlashEnabled && currentFacingMode === 'user') {
+    document.body.classList.add('screen-flash-pulse');
+    setTimeout(() => document.body.classList.remove('screen-flash-pulse'), 280);
   }
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-  const base64 = canvas.toDataURL('image/jpeg', 0.9);
+  const canvas = document.getElementById('webcam-canvas') || document.createElement('canvas');
+  const nativeSquare = Math.min(video.videoWidth || 1080, video.videoHeight || 1080);
+  const outSize = nativeSquare >= 1080 ? 1080 : Math.max(720, nativeSquare);
+  canvas.width = outSize;
+  canvas.height = outSize;
+  const ctx = canvas.getContext('2d');
+  drawTransformedSquareFrame(ctx, video, outSize);
+
+  const base64 = canvas.toDataURL('image/jpeg', 0.95);
   
   // Hiệu ứng chớp shutter mượt mà như Camera iOS
   const flashEl = document.getElementById('webcam-flash-overlay');
@@ -1650,7 +2628,21 @@ function captureWebcamSnapshot() {
   }
   try { navigator.vibrate?.(15); } catch (_) {}
 
-  // Hiển thị lên Live Preview
+  // Hiển thị ngay trên preview overlay của Camera Stage
+  const photoOverlay = document.getElementById('webcam-photo-preview-overlay');
+  const capturedImg = document.getElementById('webcam-captured-img');
+  const liveControls = document.getElementById('webcam-live-controls');
+  const transformBar = document.getElementById('webcam-transform-bar');
+  const quickCap = document.getElementById('quick-photo-caption');
+  const mainCap = document.getElementById('post-caption-input');
+
+  if (capturedImg) capturedImg.src = base64;
+  if (quickCap && mainCap) quickCap.value = mainCap.value || '';
+  if (photoOverlay) photoOverlay.classList.remove('hidden');
+  if (liveControls) liveControls.classList.add('hidden');
+  if (transformBar) transformBar.classList.add('hidden');
+
+  // Hiển thị lên Live Preview Phone Mockup
   const liveImg = document.getElementById('live-preview-img');
   const liveVideo = document.getElementById('live-preview-video');
   const defaultOverlay = document.getElementById('live-preview-default-overlay');
@@ -1666,12 +2658,132 @@ function captureWebcamSnapshot() {
   selectedFile = null;
   const label = document.getElementById('selected-file-label');
   if (label) {
-    label.textContent = `✓ Đã chụp từ Webcam (${currentFacingMode === 'user' ? 'Camera Trước' : 'Camera Sau'})`;
+    label.textContent = `✓ Đã chụp từ Camera (${currentFacingMode === 'user' ? 'Trước' : 'Sau'})`;
     label.classList.remove('hidden');
   }
-  showToast('Đã chụp ảnh webcam thành công!', 'success');
+  showToast('Đã chụp ảnh! Bạn có thể gửi ngay hoặc tùy chỉnh 158 Presets.', 'success');
 }
 const captureWebcam = captureWebcamSnapshot;
+
+// iPhone-Style QuickTake: Tap to snap, Hold >= 320ms to switch to Video & Record while held
+function initPhotoShutterHoldGesture() {
+  const snapBtn = document.getElementById('btn-webcam-photo-snap');
+  if (!snapBtn) return;
+
+  let holdTimer = null;
+  let activeMode = null; // 'touch' | 'mouse'
+  let activeTouchId = null;
+  let lastTouchTimestamp = 0;
+
+  const clearTimerOnly = () => {
+    if (holdTimer) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    snapBtn.style.transform = '';
+  };
+
+  const beginPress = (mode, touchId = null) => {
+    if (webcamMode !== 'photo') return;
+    if (activeMode !== null || isQuickTakeHolding) return;
+    clearTimerOnly();
+    activeMode = mode;
+    activeTouchId = touchId;
+    snapBtn.style.transform = 'scale(0.92)';
+
+    holdTimer = setTimeout(() => {
+      if (activeMode === null) return;
+      if (!webcamStream) {
+        activeMode = null;
+        activeTouchId = null;
+        clearTimerOnly();
+        showToast('Camera chưa sẵn sàng!', 'error');
+        return;
+      }
+
+      isQuickTakeHolding = true;
+      holdTimer = null;
+      snapBtn.style.transform = '';
+      try { navigator.vibrate?.(22); } catch (_) {}
+
+      // Chuyển UI chế độ sang Video nhưng giữ nguyên nút hiện tại biến hình thành nút quay đỏ để không làm đứt touch/pointer
+      setWebcamMode('video', { persist: true, immediateIndicator: false, keepRecording: true, skipIcons: true });
+      startWebcamRecording();
+    }, 320);
+  };
+
+  const endPress = (mode, shouldTapCapture = true) => {
+    if (isQuickTakeHolding) {
+      if (mode && activeMode && mode !== activeMode) return;
+      isQuickTakeHolding = false;
+      activeMode = null;
+      activeTouchId = null;
+      clearTimerOnly();
+      snapBtn.classList.remove('quicktake-recording');
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        stopWebcamRecording(true);
+      }
+      applyWebcamModeVisual(webcamMode, true);
+      return;
+    }
+
+    if (activeMode !== mode) return;
+    activeMode = null;
+    activeTouchId = null;
+    clearTimerOnly();
+    if (shouldTapCapture && webcamMode === 'photo') {
+      captureWebcamSnapshot();
+    }
+  };
+
+  // Touch events (iOS Safari / Android Chrome - dùng preventDefault() ở touchstart để chặn hoàn toàn gesture hủy/bôi đen)
+  snapBtn.addEventListener('touchstart', (e) => {
+    if (webcamMode !== 'photo') return;
+    e.preventDefault();
+    lastTouchTimestamp = Date.now();
+    const touch = e.changedTouches[0];
+    beginPress('touch', touch ? touch.identifier : null);
+  }, { passive: false });
+
+  window.addEventListener('touchend', (e) => {
+    if (activeMode !== 'touch' && !isQuickTakeHolding) return;
+    if (activeTouchId !== null) {
+      const matched = Array.from(e.changedTouches).some(t => t.identifier === activeTouchId);
+      if (!matched) return;
+    }
+    endPress('touch', true);
+  }, { passive: true });
+
+  window.addEventListener('touchcancel', (e) => {
+    if (activeMode !== 'touch') return;
+    if (activeTouchId !== null) {
+      const matched = Array.from(e.changedTouches).some(t => t.identifier === activeTouchId);
+      if (!matched) return;
+    }
+    endPress('touch', false);
+  }, { passive: true });
+
+  // Mouse events (Desktop)
+  snapBtn.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (Date.now() - lastTouchTimestamp < 700) return;
+    if (webcamMode !== 'photo') return;
+    e.preventDefault();
+    beginPress('mouse', null);
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (activeMode !== 'mouse') return;
+    endPress('mouse', true);
+  });
+
+  snapBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (webcamMode === 'photo') captureWebcamSnapshot();
+    }
+  });
+}
 
 // Video Recording Methods
 function toggleWebcamRecording() {
@@ -1686,6 +2798,43 @@ function startWebcamRecording() {
   if (!webcamStream) {
     showToast('Camera chưa sẵn sàng!', 'error');
     return;
+  }
+
+  // Bật lại micro để thu âm khi bắt đầu quay
+  webcamStream.getAudioTracks().forEach(track => { track.enabled = true; });
+  const miniPhotoBtn = document.getElementById('btn-switch-to-photo-mini');
+  if (miniPhotoBtn) miniPhotoBtn.classList.add('hidden');
+
+  // Quay qua Canvas để giữ đúng khung vuông 1:1 sắc nét, hiệu ứng lật/xoay/zoom đồng bộ preview
+  const videoEl = document.getElementById('webcam-video');
+  let targetStream = webcamStream;
+  const { digitalScale } = getCameraZoomBreakdown();
+  const isNonSquare = Boolean(videoEl && videoEl.videoWidth && videoEl.videoHeight && videoEl.videoWidth !== videoEl.videoHeight);
+  const needsCanvasTransform = Boolean(camFlipH || camFlipV || camRotate !== 0 || digitalScale !== 1 || currentFacingMode === 'user' || isNonSquare);
+
+  if (needsCanvasTransform && videoEl && typeof HTMLCanvasElement.prototype.captureStream === 'function') {
+    const recCanvas = document.getElementById('webcam-canvas') || document.createElement('canvas');
+    const nativeSquare = Math.min(videoEl.videoWidth || 1080, videoEl.videoHeight || 1080);
+    const size = nativeSquare >= 1080 ? 1080 : Math.max(720, nativeSquare);
+    recCanvas.width = size;
+    recCanvas.height = size;
+    const recCtx = recCanvas.getContext('2d');
+
+    const drawLoop = () => {
+      if (videoEl.readyState >= 2) {
+        drawTransformedSquareFrame(recCtx, videoEl, size);
+      }
+      recordingCanvasAnimId = requestAnimationFrame(drawLoop);
+    };
+    if (recordingCanvasAnimId) cancelAnimationFrame(recordingCanvasAnimId);
+    drawLoop();
+
+    const canvasStream = recCanvas.captureStream(30);
+    recordingCanvasStream = canvasStream;
+    targetStream = new MediaStream([
+      ...canvasStream.getVideoTracks(),
+      ...webcamStream.getAudioTracks()
+    ]);
   }
 
   let mimeType = 'video/webm;codecs=vp8,opus';
@@ -1703,13 +2852,21 @@ function startWebcamRecording() {
 
   try {
     recordedChunks = [];
-    mediaRecorder = new MediaRecorder(webcamStream, { mimeType });
+    mediaRecorder = new MediaRecorder(targetStream, {
+      mimeType,
+      videoBitsPerSecond: 6000000,
+      audioBitsPerSecond: 128000
+    });
   } catch (err) {
     try {
-      mediaRecorder = new MediaRecorder(webcamStream);
+      mediaRecorder = new MediaRecorder(targetStream, { mimeType });
     } catch (e2) {
-      showToast('Trình duyệt không hỗ trợ quay video từ webcam: ' + e2.message, 'error');
-      return;
+      try {
+        mediaRecorder = new MediaRecorder(targetStream);
+      } catch (e3) {
+        showToast('Trình duyệt không hỗ trợ quay video từ webcam: ' + e3.message, 'error');
+        return;
+      }
     }
   }
 
@@ -1764,6 +2921,20 @@ function startWebcamRecording() {
 }
 
 function stopWebcamRecording(shouldSave = true) {
+  if (isQuickTakeHolding) {
+    isQuickTakeHolding = false;
+    const snapBtn = document.getElementById('btn-webcam-photo-snap');
+    if (snapBtn) snapBtn.classList.remove('quicktake-recording');
+    applyWebcamModeVisual(webcamMode, true);
+  }
+  if (recordingCanvasAnimId) {
+    cancelAnimationFrame(recordingCanvasAnimId);
+    recordingCanvasAnimId = null;
+  }
+  if (recordingCanvasStream) {
+    recordingCanvasStream.getTracks().forEach(t => t.stop());
+    recordingCanvasStream = null;
+  }
   if (recordingTimer) {
     clearInterval(recordingTimer);
     recordingTimer = null;
@@ -1778,8 +2949,10 @@ function stopWebcamRecording(shouldSave = true) {
   if (progressBar) progressBar.classList.add('hidden');
   if (recordBtnText) recordBtnText.textContent = 'Bắt đầu quay';
   if (recordIcon) {
-    recordIcon.className = 'w-9 h-9 rounded-full bg-gradient-to-br from-rose-500 to-red-600 shadow-[0_0_18px_rgba(244,63,94,0.7)] transition-all duration-200';
+    recordIcon.className = 'w-10 h-10 rounded-full bg-gradient-to-br from-rose-500 to-red-600 shadow-[0_0_20px_rgba(244,63,94,0.8)] transition-all duration-200';
   }
+  const miniPhotoBtn = document.getElementById('btn-switch-to-photo-mini');
+  if (miniPhotoBtn && webcamMode === 'video') miniPhotoBtn.classList.remove('hidden');
 
   if (mediaRecorder && mediaRecorder.state === 'recording') {
     if (!shouldSave) {
@@ -1823,6 +2996,8 @@ function handleRecordingFinished() {
   }
   if (previewOverlay) previewOverlay.classList.remove('hidden');
   if (liveControls) liveControls.classList.add('hidden');
+  const transformBar = document.getElementById('webcam-transform-bar');
+  if (transformBar) transformBar.classList.add('hidden');
 
   confirmWebcamRecording(false);
 }
@@ -1854,6 +3029,8 @@ function retakeWebcamRecording() {
   }
   if (previewOverlay) previewOverlay.classList.add('hidden');
   if (liveControls) liveControls.classList.remove('hidden');
+  const transformBar = document.getElementById('webcam-transform-bar');
+  if (transformBar) transformBar.classList.remove('hidden');
 
   // Mở lại microphone khi người dùng muốn quay lại
   if (webcamStream) {
@@ -1893,7 +3070,8 @@ function confirmWebcamRecording(showSuccessToast = true) {
   }
 
   if (showSuccessToast) {
-    showToast(`Đã chọn video webcam (${recordingSeconds}s)! Bạn có thể chọn gradient pill và bấm Đăng Ngay. 🎉`, 'success');
+    showToast(`Đã chọn video webcam (${recordingSeconds}s)! Hãy chọn preset & bấm Đăng.`, 'success');
+    scrollToPostComposer();
   }
 }
 
@@ -2062,6 +3240,7 @@ async function submitMomentPost() {
       showToast('Đã đăng khoảnh khắc lên Locket thành công! 🎉', 'success');
       selectedFile = null;
       window.capturedWebcamBase64 = null;
+      lastAutoFilledCaption = null;
       document.getElementById('selected-file-label').classList.add('hidden');
       document.getElementById('post-caption-input').value = '';
       
@@ -2076,11 +3255,18 @@ async function submitMomentPost() {
       const defaultOverlay = document.getElementById('live-preview-default-overlay');
       if (defaultOverlay) defaultOverlay.classList.remove('hidden');
 
-      if (typeof removeSpotifyTrack === 'function') {
-        removeSpotifyTrack();
+      if (selectedSpotifyTrack && typeof removeSpotifyTrack === 'function') {
+        removeSpotifyTrack({ silent: true });
+      }
+      if (typeof retakeWebcamPhoto === 'function') {
+        retakeWebcamPhoto();
       }
       if (typeof retakeWebcamRecording === 'function') {
         retakeWebcamRecording();
+      }
+      disableScreenFlash();
+      if (isCameraTrueFullscreen) {
+        toggleCameraFullscreen(false);
       }
 
       switchTab('feed');
@@ -2115,6 +3301,8 @@ async function loadFriends() {
 
   const friends = res.data;
   document.getElementById('friends-count').textContent = friends.length;
+  const camFriendsLabel = document.getElementById('camera-friends-count-label');
+  if (camFriendsLabel) camFriendsLabel.textContent = `${friends.length} Bạn bè`;
 
   if (!friends.length) {
     container.innerHTML = `<div class="col-span-full py-12 text-center text-gray-500 text-xs">Chưa có bạn bè nào. Hãy gửi lời mời kết bạn ở ô phía trên!</div>`;
@@ -3056,11 +4244,16 @@ function selectSpotifyTrack(track) {
   if (linkEl) linkEl.href = track.url || '#';
   if (btnLabel) btnLabel.textContent = `Đổi: ${track.name.substring(0, 15)}...`;
 
-  // Gán caption
-  const captionInput = document.getElementById('post-caption-input');
-  if (captionInput) {
-    captionInput.value = `${track.name} - ${track.artists}`;
+  // Tắt Custom Gradient nếu đang bật để Spotify preset hiển thị đúng
+  const customToggle = document.getElementById('custom-gradient-toggle');
+  if (customToggle && customToggle.checked) {
+    customToggle.checked = false;
+    const customBox = document.getElementById('custom-gradient-box');
+    if (customBox) customBox.classList.add('hidden');
   }
+
+  // Gán caption
+  setAutoFilledCaption(`${track.name} - ${track.artists}`);
 
   // Tự động chuyển preset sang spotify_music
   selectedPresetKey = 'spotify_music';
@@ -3074,7 +4267,8 @@ function selectSpotifyTrack(track) {
   showToast(`Đã gắn nhạc Spotify: ${track.name} 🎵`, 'success');
 }
 
-function removeSpotifyTrack() {
+function removeSpotifyTrack(options = {}) {
+  const { silent = false } = options || {};
   selectedSpotifyTrack = null;
   const box = document.getElementById('spotify-attached-box');
   const btnLabel = document.getElementById('spotify-btn-label');
@@ -3082,14 +4276,17 @@ function removeSpotifyTrack() {
   if (btnLabel) btnLabel.textContent = 'Gắn nhạc Spotify';
 
   const captionInput = document.getElementById('post-caption-input');
-  if (captionInput && captionInput.value.startsWith('🎵')) {
+  if (captionInput && (captionInput.value.startsWith('🎵') || (lastAutoFilledCaption && captionInput.value.trim() === lastAutoFilledCaption))) {
     captionInput.value = '';
+    lastAutoFilledCaption = null;
   }
 
   selectedPresetKey = 'standard';
   renderPresets();
   updateLivePreview();
-  showToast('Đã gỡ bài hát Spotify', 'info');
+  if (!silent) {
+    showToast('Đã gỡ bài hát Spotify', 'info');
+  }
 }
 
 // ================= VIEW FRIEND MOMENTS MODAL =================
@@ -3374,15 +4571,14 @@ function openMomentDetailLightbox(momentId) {
   }
 
   // Pill
-  if (m.pill_info && m.pill_info.text) {
+  const pillMeta = extractMomentPillInfo(m);
+  if (pillMeta.text) {
     pillEl.classList.remove('hidden');
-    let bgStyle = 'background: rgba(0,0,0,0.85);';
-    if (m.pill_info.colors && m.pill_info.colors.length >= 2) {
-      bgStyle = `background: linear-gradient(135deg, ${m.pill_info.colors.join(', ')});`;
-    }
-    pillEl.style = `${bgStyle} color: ${m.pill_info.text_color || '#FFFFFF'};`;
-    pillIcon.textContent = m.pill_info.icon || '';
-    pillText.textContent = m.pill_info.text;
+    const bgStyle = buildPillBackgroundStyle(pillMeta.colors);
+    pillEl.style = `${bgStyle} color: ${pillMeta.textColor || '#FFFFFF'};`;
+    pillIcon.textContent = pillMeta.icon || '';
+    pillIcon.classList.toggle('hidden', !pillMeta.icon);
+    pillText.textContent = pillMeta.text;
   } else {
     pillEl.classList.add('hidden');
   }

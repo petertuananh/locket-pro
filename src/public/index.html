@@ -78,9 +78,24 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/images/locket.webp">
   <link rel="apple-touch-icon" sizes="167x167" href="/images/locket.webp">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#090B0E">
+  <meta name="theme-color" content="#090B0E" id="meta-theme-color">
   <meta name="application-name" content="Locket Pro">
   <link rel="manifest" href="/manifest.json">
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('locket_theme_mode') || 'dark';
+        var effective = (mode === 'system')
+          ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : (mode === 'light' ? 'light' : 'dark');
+        var root = document.documentElement;
+        root.classList.remove('dark', 'light');
+        root.classList.add(effective);
+        var meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', effective === 'light' ? '#EEF2F8' : '#090B0E');
+      } catch (e) {}
+    })();
+  </script>
   
   <!-- Tailwind CSS & Lucide Icons -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -124,11 +139,14 @@
   <!-- Floating Particles Canvas -->
   <script src="/js/particles.js"></script>
 
+  <!-- Front Camera Fullscreen Illumination Layer -->
+  <div id="screen-flash-backdrop" aria-hidden="true"></div>
+
   <!-- Top Notification Toast Container -->
-  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Header (iOS 26 Floating Liquid Glass Bar) -->
-  <header class="sticky top-0 z-40 px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pointer-events-none">
+  <header class="sticky top-0 z-[46] px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pointer-events-none">
     <div class="max-w-7xl mx-auto px-3.5 sm:px-5 h-16 rounded-[28px] liquid-glass-bar flex items-center justify-between gap-3 pointer-events-auto">
       
       <!-- Brand Logo -->
@@ -196,7 +214,7 @@
   </header>
 
   <!-- Main Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-10 z-10">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-3 sm:py-5 pb-28 md:pb-10 relative">
     
     <!-- ================= TAB 1: BẢNG TIN (FEED) ================= -->
     <section id="section-feed" class="tab-section hidden space-y-6">
@@ -218,7 +236,7 @@
           </button>
         </div>
 
-        <button onclick="loadFeed()" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-200 liquid-btn hover:text-amber-300 transition flex items-center gap-2">
+        <button onclick="loadFeed(true)" class="px-4 py-2 rounded-full text-xs font-semibold text-gray-200 liquid-btn hover:text-amber-300 transition flex items-center gap-2">
           <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
           <span>Làm mới</span>
         </button>
@@ -294,36 +312,242 @@
         </div>
       </div>
 
+      <!-- Feed Infinite Scroll Sentinel & Status -->
+      <div id="feed-load-more-sentinel" class="py-4 flex flex-col items-center justify-center gap-3"></div>
+
     </section>
 
-    <!-- ================= TAB 2: CAMERA & ĐĂNG KHOẢNH KHẮC (Mặc định mở khi vào app) ================= -->
+    <!-- ================= TAB 2: CAMERA & ĐĂNG KHOẢNH KHẮC (Full màn hình trên mobile, 2 cột Studio trên máy tính) ================= -->
     <section id="section-post" class="tab-section space-y-6">
       
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
-        <!-- Left: Camera Viewfinder, Upload & Presets Configuration (7 cols) -->
+        <!-- Left Column: Camera Studio + Presets + Audience (7 cols) -->
         <div class="lg:col-span-7 space-y-6">
-          
-          <!-- Step 1: Camera & Media Selection (Camera Active By Default Like Native Locket) -->
-          <div class="glass-panel p-5 sm:p-6 rounded-[32px] space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                <span class="w-7 h-7 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center">
-                  <i data-lucide="camera" class="w-4 h-4"></i>
-                </span>
-                <span>1. Chụp / Quay Camera Locket</span>
-              </h3>
-              
-              <!-- Toggle Webcam / File -->
-              <div id="upload-mode-bar" class="flex items-center gap-1 p-1 rounded-full liquid-segment">
-                <button onclick="setUploadMode('webcam')" id="upload-mode-webcam" class="px-3.5 py-1.5 rounded-full text-xs font-bold liquid-text-active transition">Camera</button>
-                <button onclick="setUploadMode('file')" id="upload-mode-file" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white transition">Tải file</button>
+
+          <!-- LOCKET CAMERA STAGE (Fullscreen on Mobile, Liquid Glass Studio Card on Desktop) -->
+          <div id="webcam-zone" class="relative z-[46] min-h-[calc(100dvh-165px)] lg:min-h-0 flex flex-col items-center justify-between lg:justify-start gap-3 lg:gap-4 py-1 lg:glass-panel lg:p-6 lg:rounded-[32px]">
+            
+            <!-- Top Camera Controls Strip -->
+            <div class="w-full max-w-2xl flex flex-wrap items-center justify-between gap-2 px-1 lg:px-0">
+              <!-- Friends Counter Pill -->
+              <button type="button" onclick="switchTab('friends')" id="camera-friends-pill" class="px-3.5 py-1.5 rounded-full liquid-btn text-xs font-bold text-gray-100 flex items-center gap-1.5" title="Xem danh sách bạn bè">
+                <i data-lucide="users" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span id="camera-friends-count-label">Bạn bè</span>
+              </button>
+
+              <!-- Photo / Video Segmented Pill -->
+              <div id="webcam-mode-bar" class="inline-flex p-1 rounded-full liquid-segment">
+                <button type="button" onclick="setWebcamMode('photo')" id="webcam-mode-photo" class="px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold liquid-text-active flex items-center gap-1.5 transition">
+                  <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                  <span>Chụp ảnh</span>
+                </button>
+                <button type="button" onclick="setWebcamMode('video')" id="webcam-mode-video" class="px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition">
+                  <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                  <span>Quay video</span>
+                </button>
+              </div>
+
+              <!-- Upload Mode & True Fullscreen Toggle -->
+              <div class="flex items-center gap-1.5">
+                <div id="upload-mode-bar" class="flex items-center gap-1 p-1 rounded-full liquid-segment">
+                  <button type="button" onclick="setUploadMode('webcam')" id="upload-mode-webcam" class="px-3 py-1 rounded-full text-[11px] font-bold liquid-text-active transition">Camera</button>
+                  <button type="button" onclick="setUploadMode('file')" id="upload-mode-file" class="px-3 py-1 rounded-full text-[11px] font-medium text-gray-300 hover:text-white transition">Tải file</button>
+                </div>
+                <button type="button" onclick="toggleCameraFullscreen()" id="btn-camera-fullscreen" title="Phóng to toàn màn hình" class="w-9 h-9 rounded-full liquid-btn text-gray-200 hover:text-amber-300 flex items-center justify-center">
+                  <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                </button>
               </div>
             </div>
 
-            <!-- File Upload Drag & Drop Zone (Hidden by default) -->
-            <div id="file-upload-zone" onclick="document.getElementById('post-file-input').click()" 
-                 class="hidden border-2 border-dashed border-white/20 hover:border-amber-400/60 rounded-[26px] p-8 text-center cursor-pointer transition liquid-glass group">
+            <!-- Center Crystal-Clear Locket Viewfinder -->
+            <div id="webcam-viewfinder" class="relative w-full max-w-[min(92vw,440px)] lg:max-w-[420px] aspect-square mx-auto rounded-[40px] sm:rounded-[42px] overflow-hidden bg-black border-2 border-white/25 shadow-[0_28px_72px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.3)] select-none" style="touch-action: pan-y;">
+              <!-- Shutter flash overlay -->
+              <div id="webcam-flash-overlay" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-30"></div>
+
+              <!-- Recording top progress bar -->
+              <div id="webcam-record-progress" class="hidden absolute top-0 left-0 h-1.5 bg-gradient-to-r from-rose-500 via-amber-400 to-amber-500 z-30 transition-all duration-300" style="width: 0%;"></div>
+
+              <!-- Top-Left Flash Toggle Button (High-Contrast Prominent Glass) -->
+              <button type="button" onclick="toggleWebcamFlash()" id="btn-webcam-flash" title="Bật/Tắt Flash (Sáng màn hình cho cam trước)" class="absolute top-3.5 left-3.5 z-30 w-11 h-11 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-xl border border-white/45 text-amber-300 shadow-[0_8px_24px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.45)] flex items-center justify-center transition active:scale-90">
+                <i data-lucide="zap" class="w-5 h-5"></i>
+                <span id="flash-status-dot" class="hidden absolute -top-1 -right-1 px-1 py-0.2 rounded-full bg-white text-[8px] font-black text-black ring-2 ring-amber-400 leading-tight">ON</span>
+              </button>
+
+              <!-- Top-Center Recording Status Badge -->
+              <div id="webcam-record-status" class="hidden absolute top-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 liquid-glass-bar border-rose-400/50 px-3.5 py-1.5 rounded-full">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+                <span id="webcam-record-timer" class="text-[11px] font-mono font-bold text-white tracking-wider">00:00 / 00:30</span>
+              </div>
+
+              <!-- Top-Right Zoom Badge (Cycles presets; viewfinder also supports pinch-to-zoom) -->
+              <button type="button" onclick="cycleWebcamZoom()" id="btn-webcam-zoom" title="Chạm đổi mức zoom hoặc dùng 2 ngón tay / con lăn để zoom tùy ý (0.5x - 3x)" class="absolute top-3.5 right-3.5 z-30 px-3 h-10 min-w-[46px] rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-xl border border-white/40 text-white text-xs font-extrabold shadow-[0_8px_20px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.4)] flex items-center justify-center transition active:scale-90">
+                <span id="webcam-zoom-label">1x</span>
+              </button>
+
+              <!-- Live Camera Video (Phải luôn có muted để tránh vòng lặp vọng âm mic - loa) -->
+              <video id="webcam-video" autoplay playsinline muted class="block w-full h-full object-cover transition-transform duration-150"></video>
+              <canvas id="webcam-canvas" class="hidden"></canvas>
+
+              <!-- iOS-style Tap-to-Focus Reticle -->
+              <div id="webcam-focus-ring" class="hidden pointer-events-none absolute z-30 w-16 h-16 -ml-8 -mt-8 rounded-2xl border-2 border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.75)] transition-all duration-200"></div>
+
+              <!-- Active Transform Badge inside Viewfinder -->
+              <div id="webcam-transform-badge" class="hidden absolute bottom-12 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-black/60 backdrop-blur-xl border border-white/25 text-[10px] font-bold text-amber-300 flex items-center gap-1.5 pointer-events-none whitespace-nowrap shadow-lg"></div>
+
+              <!-- iPhone-style Liquid Glass Zoom Presets Bar (0.5x, 1x, 1.5x, 2x) -->
+              <div id="webcam-zoom-pills" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1 rounded-full bg-black/50 backdrop-blur-xl border border-white/25 shadow-lg">
+                <button type="button" onclick="setWebcamZoom(0.5)" data-zoom="0.5" class="webcam-zoom-chip px-2 py-0.5 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition">0.5</button>
+                <button type="button" onclick="setWebcamZoom(1)" data-zoom="1" class="webcam-zoom-chip px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-black shadow transition">1x</button>
+                <button type="button" onclick="setWebcamZoom(1.5)" data-zoom="1.5" class="webcam-zoom-chip px-2 py-0.5 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition">1.5</button>
+                <button type="button" onclick="setWebcamZoom(2)" data-zoom="2" class="webcam-zoom-chip px-2 py-0.5 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition">2x</button>
+              </div>
+
+              <!-- Captured Photo Quick Preview Overlay -->
+              <div id="webcam-photo-preview-overlay" class="hidden absolute inset-0 bg-black z-20 flex flex-col items-center justify-center">
+                <img id="webcam-captured-img" src="" alt="Ảnh đã chụp" class="w-full h-full object-cover">
+
+                <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between z-30">
+                  <button type="button" onclick="retakeWebcamPhoto()" class="px-3.5 py-2 rounded-full liquid-btn text-white text-xs font-semibold flex items-center gap-1.5">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-300"></i>
+                    <span>Chụp lại</span>
+                  </button>
+                  <button type="button" onclick="scrollToPostComposer()" class="px-3.5 py-2 rounded-full liquid-btn text-amber-300 text-xs font-bold flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>158 Presets</span>
+                  </button>
+                </div>
+
+                <div class="absolute bottom-3.5 left-3.5 right-3.5 flex flex-col gap-2 z-30">
+                  <div class="flex items-center gap-2">
+                    <input type="text" id="quick-photo-caption" oninput="syncQuickCaption(this.value)" placeholder="Thêm tin nhắn / caption nhanh..." class="flex-1 px-4 py-2 rounded-full bg-black/65 backdrop-blur-xl border border-white/25 text-xs text-white placeholder-gray-300 focus:outline-none focus:border-amber-400">
+                    <button type="button" onclick="submitMomentPost()" class="px-4 py-2 rounded-full btn-locket text-xs font-bold flex items-center gap-1.5 shrink-0">
+                      <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                      <span>Gửi ngay</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Recorded Video Preview Overlay -->
+              <div id="webcam-recorded-preview-overlay" class="hidden absolute inset-0 bg-black z-20 flex flex-col items-center justify-center">
+                <video id="webcam-recorded-video" autoplay loop muted playsinline class="w-full h-full object-cover"></video>
+                
+                <!-- Sound Toggle Button for preview (Muted by default) -->
+                <button type="button" onclick="toggleWebcamRecordedAudio()" id="btn-toggle-webcam-audio" class="absolute top-4 right-4 z-30 w-10 h-10 rounded-full liquid-btn text-white flex items-center justify-center" title="Bật/Tắt âm thanh xem lại">
+                  <i data-lucide="volume-x" class="w-4 h-4 text-amber-300"></i>
+                </button>
+
+                <div class="absolute bottom-4 left-3 right-3 flex flex-wrap items-center justify-center gap-2 z-30">
+                  <button type="button" onclick="retakeWebcamRecording()" class="px-4 py-2 rounded-full liquid-btn text-white text-xs font-semibold flex items-center gap-1.5">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-300"></i>
+                    <span>Quay lại</span>
+                  </button>
+                  <button type="button" onclick="confirmWebcamRecording()" class="px-4 py-2 rounded-full liquid-btn text-amber-300 text-xs font-bold flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Chọn Preset</span>
+                  </button>
+                  <button type="button" onclick="confirmWebcamRecording(false); submitMomentPost();" class="px-5 py-2 rounded-full btn-locket text-xs font-bold flex items-center gap-1.5">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                    <span>Đăng ngay</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Transform Tools Bar: Flip Horizontal, Flip Vertical, Rotate 90deg -->
+            <div id="webcam-transform-bar" class="flex flex-wrap items-center justify-center gap-1.5 p-1 rounded-full liquid-segment">
+              <button type="button" onclick="toggleWebcamFlipH()" id="btn-cam-flip-h" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Lật ngang khung hình">
+                <i data-lucide="flip-horizontal-2" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Lật ngang</span>
+              </button>
+              <button type="button" onclick="toggleWebcamFlipV()" id="btn-cam-flip-v" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Lật dọc khung hình">
+                <i data-lucide="flip-vertical-2" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Lật dọc</span>
+              </button>
+              <button type="button" onclick="rotateWebcam()" id="btn-cam-rotate" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Xoay khung hình 90°">
+                <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span id="webcam-rotate-label">Xoay 90°</span>
+              </button>
+              <button type="button" onclick="resetWebcamTransform()" id="btn-cam-reset-transform" class="hidden px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-rose-300 hover:text-rose-200 hover:bg-rose-500/20 flex items-center gap-1 transition" title="Đưa về góc mặc định">
+                <i data-lucide="x" class="w-3 h-3"></i>
+                <span>Reset</span>
+              </button>
+            </div>
+
+            <!-- Iconic Locket & iPhone Main Shutter Row -->
+            <div id="webcam-live-controls" class="w-full max-w-sm flex items-center justify-between px-4 pt-0.5">
+              <!-- Left: Gallery / File Upload -->
+              <button type="button" onclick="setUploadMode('file')" title="Chọn ảnh / video từ máy" class="w-12 h-12 p-3 rounded-2xl liquid-btn text-white hover:text-amber-300 flex items-center justify-center shrink-0">
+                <i data-lucide="images" class="w-5 h-5"></i>
+              </button>
+
+              <!-- Center Shutter + Mini Quick-Switch Button (Like iPhone Camera) -->
+              <div class="flex items-center justify-center gap-3.5">
+                <!-- Photo Shutter Button (Tap to Snap, Hold to Video Record) -->
+                <button type="button" id="btn-webcam-photo-snap" oncontextmenu="return false;" title="Chạm để chụp ảnh • Giữ lâu để quay video" style="-webkit-touch-callout: none; -webkit-user-select: none; touch-action: none;" class="liquid-shutter-ring-lg flex items-center justify-center cursor-pointer select-none group">
+                  <span class="w-full h-full rounded-full bg-white shadow-[inset_0_2px_6px_rgba(0,0,0,0.12),0_4px_14px_rgba(245,158,11,0.35)] flex items-center justify-center transition-transform duration-150 group-hover:scale-95"></span>
+                </button>
+
+                <!-- Mini Switch to Video Button (Visible in Photo mode right next to shutter) -->
+                <button type="button" id="btn-switch-to-video-mini" onclick="setWebcamMode('video')" title="Chuyển nhanh sang quay video" class="w-11 h-11 rounded-full liquid-btn flex items-center justify-center shrink-0 transition active:scale-90">
+                  <span class="w-5 h-5 rounded-full bg-gradient-to-br from-rose-500 to-red-600 ring-2 ring-white/50 shadow-[0_0_12px_rgba(244,63,94,0.8)]"></span>
+                </button>
+
+                <!-- Mini Switch to Photo Button (Visible in Video mode right next to record shutter, like iPhone) -->
+                <button type="button" id="btn-switch-to-photo-mini" onclick="setWebcamMode('photo')" title="Chuyển nhanh sang chụp ảnh" class="hidden w-11 h-11 rounded-full liquid-btn text-white flex items-center justify-center shrink-0 transition active:scale-90">
+                  <span class="w-5 h-5 rounded-full bg-white ring-2 ring-amber-400/70 shadow-md"></span>
+                </button>
+
+                <!-- Video Record Button (Visible in Video mode) -->
+                <button type="button" id="btn-webcam-video-record" onclick="toggleWebcamRecording()" title="Bắt đầu / Dừng quay video" class="hidden liquid-shutter-ring-lg flex items-center justify-center cursor-pointer relative group">
+                  <span class="w-full h-full rounded-full bg-black/35 flex items-center justify-center">
+                    <span id="webcam-record-icon" class="w-10 h-10 rounded-full bg-gradient-to-br from-rose-500 to-red-600 shadow-[0_0_20px_rgba(244,63,94,0.8)] transition-all duration-200"></span>
+                  </span>
+                  <span id="btn-webcam-record-text" class="sr-only">Bắt đầu quay</span>
+                </button>
+              </div>
+
+              <!-- Right: Flip Camera (Front / Rear) -->
+              <button type="button" onclick="flipWebcam()" title="Đổi camera Trước / Sau" class="w-12 h-12 p-3 rounded-full liquid-btn text-white hover:text-amber-300 flex items-center justify-center shrink-0">
+                <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+              </button>
+            </div>
+
+            <!-- Bottom Camera Navigation Footer (History & Mobile Quick Jump to Presets) -->
+            <div class="flex flex-wrap items-center justify-center gap-2.5 pb-0.5">
+              <button type="button" onclick="if(document.getElementById('webcam-zone').classList.contains('camera-true-fullscreen')) toggleCameraFullscreen(); switchTab('feed');" class="px-4 py-1.5 rounded-full liquid-btn text-xs font-bold text-gray-100 flex items-center gap-1.5">
+                <i data-lucide="history" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>History / Bảng tin</span>
+              </button>
+              <button type="button" onclick="scrollToPostComposer()" class="px-4 py-1.5 rounded-full liquid-btn text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>158 Presets & Tùy chỉnh ↓</span>
+              </button>
+            </div>
+
+            <p id="webcam-mode-hint" class="text-center text-[11px] text-gray-400 flash-adaptive-text px-2">
+              Nhấn nút tròn giữa để chụp ảnh tức thì, dùng 2 ngón / con lăn để zoom (0.5x – 3x)
+            </p>
+          </div>
+
+          <!-- FILE UPLOAD CARD (Visible only when user switches to Tải file mode) -->
+          <div id="file-upload-zone" class="hidden glass-panel p-5 sm:p-6 rounded-[32px] space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <span class="w-7 h-7 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center">
+                  <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                </span>
+                <span>1. Tải ảnh hoặc video từ thiết bị</span>
+              </h3>
+              <button type="button" onclick="setUploadMode('webcam')" class="px-4 py-1.5 rounded-full btn-locket text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                <span>Mở lại Camera</span>
+              </button>
+            </div>
+
+            <div onclick="document.getElementById('post-file-input').click()" 
+                 class="border-2 border-dashed border-white/20 hover:border-amber-400/60 rounded-[26px] p-8 text-center cursor-pointer transition liquid-glass group">
               <input type="file" id="post-file-input" accept="image/*,video/mp4,video/quicktime" class="hidden" onchange="handleFileSelected(this.files)">
               
               <div class="w-12 h-12 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition shadow-lg">
@@ -333,104 +557,10 @@
               <p class="text-xs text-gray-400 mt-1">Hỗ trợ JPG, PNG, WEBP, MP4, MOV (Tối đa 100MB)</p>
               <p id="selected-file-label" class="text-xs text-amber-300 mt-3 font-mono font-medium hidden"></p>
             </div>
-
-            <!-- Webcam Viewfinder (Visible by default like Locket App) -->
-            <div id="webcam-zone" class="space-y-3.5">
-              <!-- Mode selector: Photo / Video (Liquid Glass Segmented Pill) -->
-              <div class="flex items-center justify-center gap-2">
-                <div id="webcam-mode-bar" class="inline-flex p-1 rounded-full liquid-segment">
-                  <button type="button" onclick="setWebcamMode('photo')" id="webcam-mode-photo" class="px-4 py-1.5 rounded-full text-xs font-bold liquid-text-active flex items-center gap-1.5 transition">
-                    <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-                    <span>Chụp ảnh</span>
-                  </button>
-                  <button type="button" onclick="setWebcamMode('video')" id="webcam-mode-video" class="px-4 py-1.5 rounded-full text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 transition">
-                    <i data-lucide="video" class="w-3.5 h-3.5"></i>
-                    <span>Quay video</span>
-                  </button>
-                </div>
-              </div>
-
-              <div id="webcam-viewfinder" class="relative aspect-square max-w-sm mx-auto rounded-[36px] overflow-hidden bg-black border border-white/25 shadow-[0_24px_60px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.3)]">
-                <!-- Shutter flash overlay -->
-                <div id="webcam-flash-overlay" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-30"></div>
-
-                <!-- Recording top progress bar -->
-                <div id="webcam-record-progress" class="hidden absolute top-0 left-0 h-1.5 bg-gradient-to-r from-rose-500 via-amber-400 to-amber-500 z-30 transition-all duration-300" style="width: 0%;"></div>
-
-                <!-- Recording status badge -->
-                <div id="webcam-record-status" class="hidden absolute top-3.5 left-3.5 z-30 flex items-center gap-2 liquid-glass-bar border-rose-400/50 px-3.5 py-1.5 rounded-full">
-                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-                  <span id="webcam-record-timer" class="text-[11px] font-mono font-bold text-white tracking-wider">00:00 / 00:30</span>
-                </div>
-
-                <!-- Live Camera Video (Phải luôn có muted để tránh vòng lặp vọng âm mic - loa) -->
-                <video id="webcam-video" autoplay playsinline muted class="w-full h-full object-cover transition-transform duration-300"></video>
-                <canvas id="webcam-canvas" class="hidden"></canvas>
-
-                <!-- Recorded Video Preview Overlay -->
-                <div id="webcam-recorded-preview-overlay" class="hidden absolute inset-0 bg-black z-20 flex flex-col items-center justify-center">
-                  <video id="webcam-recorded-video" autoplay loop muted playsinline class="w-full h-full object-cover"></video>
-                  
-                  <!-- Sound Toggle Button for preview (Muted by default) -->
-                  <button type="button" onclick="toggleWebcamRecordedAudio()" id="btn-toggle-webcam-audio" class="absolute top-4 right-4 z-30 w-10 h-10 rounded-full liquid-btn text-white flex items-center justify-center" title="Bật/Tắt âm thanh xem lại">
-                    <i data-lucide="volume-x" class="w-4 h-4 text-amber-300"></i>
-                  </button>
-
-                  <div class="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-2.5 z-30 px-4">
-                    <button type="button" onclick="retakeWebcamRecording()" class="px-4 py-2 rounded-full liquid-btn text-white text-xs font-semibold flex items-center gap-1.5">
-                      <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-300"></i>
-                      <span>Quay lại</span>
-                    </button>
-                    <button type="button" onclick="confirmWebcamRecording()" class="px-5 py-2 rounded-full btn-locket text-xs font-bold flex items-center gap-1.5">
-                      <i data-lucide="check" class="w-3.5 h-3.5"></i>
-                      <span>Dùng video này</span>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Native Locket Liquid Glass Camera Controls Bottom Bar -->
-                <div id="webcam-live-controls" class="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-6 z-10 px-4">
-                  <!-- Flip Camera -->
-                  <button type="button" onclick="flipWebcam()" title="Đổi camera Trước / Sau" class="w-12 h-12 rounded-full liquid-btn text-white hover:text-amber-300 flex items-center justify-center">
-                    <i data-lucide="refresh-cw" class="w-5 h-5"></i>
-                  </button>
-
-                  <!-- Photo Shutter Button (Iconic Locket Ring) -->
-                  <button type="button" id="btn-webcam-photo-snap" onclick="captureWebcamSnapshot()" title="Chụp ảnh ngay" class="liquid-shutter-ring flex items-center justify-center cursor-pointer group">
-                    <span class="w-full h-full rounded-full bg-gradient-to-br from-white via-amber-50 to-amber-300 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),0_4px_14px_rgba(245,158,11,0.4)] flex items-center justify-center transition-transform duration-150 group-hover:scale-95">
-                      <i data-lucide="camera" class="w-6 h-6 text-obsidian-950"></i>
-                    </span>
-                  </button>
-
-                  <!-- Video Record Button (Hidden when in photo mode) -->
-                  <button type="button" id="btn-webcam-video-record" onclick="toggleWebcamRecording()" title="Bắt đầu / Dừng quay video" class="hidden liquid-shutter-ring flex items-center justify-center cursor-pointer relative group">
-                    <span class="w-full h-full rounded-full bg-black/35 flex items-center justify-center">
-                      <span id="webcam-record-icon" class="w-9 h-9 rounded-full bg-gradient-to-br from-rose-500 to-red-600 shadow-[0_0_18px_rgba(244,63,94,0.7)] transition-all duration-200"></span>
-                    </span>
-                    <span id="btn-webcam-record-text" class="sr-only">Bắt đầu quay</span>
-                  </button>
-
-                  <!-- Upload from Gallery Quick Button -->
-                  <button type="button" onclick="setUploadMode('file')" title="Chọn ảnh / video từ thư viện" class="w-12 h-12 rounded-full liquid-btn text-white hover:text-amber-300 flex items-center justify-center">
-                    <i data-lucide="image" class="w-5 h-5"></i>
-                  </button>
-                </div>
-              </div>
-
-              <div class="flex flex-col sm:flex-row items-center justify-center gap-2 pt-0.5">
-                <p id="webcam-mode-hint" class="text-center text-[11px] text-gray-300">
-                  Nhấn nút tròn giữa để chụp ảnh tức thì hoặc chuyển sang Quay video (tối đa 30s)
-                </p>
-                <button type="button" onclick="document.getElementById('post-caption-input')?.focus(); document.getElementById('post-caption-input')?.scrollIntoView({ behavior: 'smooth', block: 'center' });" class="px-3 py-1 rounded-full liquid-btn text-[11px] font-semibold text-amber-300 flex items-center gap-1 shrink-0">
-                  <i data-lucide="sparkles" class="w-3 h-3"></i>
-                  <span>Thêm Caption & Đăng ↓</span>
-                </button>
-              </div>
-            </div>
           </div>
 
           <!-- Step 2: Preset Selection & Custom Gradient -->
-          <div class="glass-panel p-6 rounded-3xl space-y-5">
+          <div id="post-composer-section" class="glass-panel p-6 rounded-3xl space-y-5">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-bold text-white flex items-center gap-2">
                 <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
@@ -445,7 +575,7 @@
 
             <!-- Caption Text Input -->
             <div class="space-y-2">
-              <input type="text" id="post-caption-input" oninput="updateLivePreview()" placeholder="Nhập thêm chữ nếu thích (hoặc để trống dùng chữ của preset)..." 
+              <input type="text" id="post-caption-input" oninput="markCaptionManualInput(); updateLivePreview()" placeholder="Nhập thêm chữ nếu thích (hoặc để trống dùng chữ của preset)..." 
                      class="w-full glass-input rounded-xl px-4 py-2.5 text-xs text-gray-200 placeholder-gray-500">
 
               <!-- Spotify Attached Track Banner (Hidden until selected) -->
@@ -642,6 +772,11 @@
           <p class="text-xs text-gray-500 mt-4 text-center max-w-xs italic">
             "Hình ảnh và gradient pill sẽ hiển thị y hệt thế này trên Locket của đối phương!"
           </p>
+
+          <button type="button" onclick="submitMomentPost()" class="hidden lg:flex w-full max-w-[320px] mt-4 py-3.5 rounded-full btn-locket text-xs font-bold items-center justify-center gap-2">
+            <i data-lucide="rocket" class="w-4 h-4"></i>
+            <span>ĐĂNG KHOẢNH KHẮC NGAY</span>
+          </button>
         </div>
 
       </div>
@@ -901,6 +1036,59 @@
               <i data-lucide="refresh-cw" class="w-4 h-4 text-amber-400"></i>
               <span>Đồng bộ Client Data & Push Notification</span>
             </button>
+          </div>
+        </div>
+
+        <!-- Appearance & Navigation Settings Card (Theme Mode & Remember Tab State) -->
+        <div class="col-span-full glass-panel p-6 rounded-3xl space-y-4 border border-white/10 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="palette" class="w-4 h-4 text-amber-400"></i>
+              <span>Giao diện & Trải nghiệm Ứng dụng</span>
+            </h3>
+            <span id="theme-status-label" class="text-[11px] font-medium text-amber-400">Chế độ hiện tại: Tối (Dark)</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            
+            <!-- Theme Mode Picker (Light / Dark / System) -->
+            <div class="p-4 rounded-2xl bg-black/40 border border-white/5 flex flex-col justify-between gap-3">
+              <div class="space-y-1">
+                <span class="text-xs font-bold text-white block">Chế độ hiển thị (Light / Dark Mode)</span>
+                <p class="text-[11px] text-gray-400 leading-relaxed">
+                  Chọn giao diện Sáng, Tối hoặc tự động đồng bộ theo cài đặt thiết bị (System).
+                </p>
+              </div>
+              <div id="theme-mode-bar" class="flex items-center gap-1 p-1 rounded-full liquid-segment w-full">
+                <button type="button" onclick="setThemeMode('dark')" id="theme-btn-dark" class="flex-1 py-2 px-3 rounded-full text-xs font-bold liquid-text-active flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+                  <span>Tối</span>
+                </button>
+                <button type="button" onclick="setThemeMode('light')" id="theme-btn-light" class="flex-1 py-2 px-3 rounded-full text-xs font-semibold text-gray-300 hover:text-white flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-400"></i>
+                  <span>Sáng</span>
+                </button>
+                <button type="button" onclick="setThemeMode('system')" id="theme-btn-system" class="flex-1 py-2 px-3 rounded-full text-xs font-semibold text-gray-300 hover:text-white flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="monitor" class="w-3.5 h-3.5 text-amber-400"></i>
+                  <span>Hệ thống</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Remember Last Tab / Position Toggle (Default ON) -->
+            <div class="p-4 rounded-2xl bg-black/40 border border-white/5 flex items-center justify-between gap-4">
+              <div class="space-y-1">
+                <span class="text-xs font-bold text-white block">Nhớ tab & vị trí cũ khi tải lại trang</span>
+                <p class="text-[11px] text-gray-400 leading-relaxed">
+                  Khi bật (mặc định), reload trang sẽ mở lại đúng tab, bộ lọc, chế độ camera và cuộc trò chuyện bạn đang xem. Tắt để luôn mở màn hình Camera.
+                </p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                <input type="checkbox" id="setting-toggle-remember-tab" class="sr-only peer" onchange="toggleRememberTabSetting(this.checked)" checked>
+                <div class="w-11 h-6 bg-obsidian-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500 border border-white/20"></div>
+              </label>
+            </div>
+
           </div>
         </div>
 
@@ -1594,7 +1782,7 @@
   </div>
 
   <!-- Mobile Floating Bottom Navigation Bar (iOS 26 Liquid Glass Capsule Dock) -->
-  <nav id="mobile-nav-dock" class="md:hidden fixed bottom-3 left-3 right-3 z-40 liquid-glass-bar rounded-[30px] px-2 py-1.5 flex items-center justify-around">
+  <nav id="mobile-nav-dock" class="md:hidden fixed bottom-3 left-3 right-3 z-[46] liquid-glass-bar rounded-[30px] px-2 py-1.5 flex items-center justify-around">
     <button onclick="switchTab('post')" class="mobile-nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-[22px] text-[10px] font-bold liquid-mobile-text-active transition" data-tab="post">
       <i data-lucide="camera" class="w-5 h-5"></i>
       <span>Camera</span>
