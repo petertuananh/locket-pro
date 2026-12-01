@@ -18,7 +18,8 @@ const LOCKET_STORAGE_KEYS = {
   camRecordDuration: 'locket_cam_record_duration',
   camGesture: 'locket_cam_gesture',
   camArFilter: 'locket_cam_ar_filter',
-  camColorFilter: 'locket_cam_color_filter'
+  camColorFilter: 'locket_cam_color_filter',
+  camWarpFilter: 'locket_cam_warp_filter'
 };
 const VALID_TABS = ['post', 'feed', 'friends', 'chat', 'profile'];
 
@@ -100,7 +101,10 @@ let gestureMissedFrames = 0;
 let gestureCooldownUntil = 0;
 let activeFaceFilter = getSavedState(LOCKET_STORAGE_KEYS.camArFilter, 'none');
 let activeColorFilter = getSavedState(LOCKET_STORAGE_KEYS.camColorFilter, 'none');
-let isFilterDrawerOpen = (activeFaceFilter !== 'none' || activeColorFilter !== 'none');
+let activeWarpFilter = getSavedState(LOCKET_STORAGE_KEYS.camWarpFilter, 'none');
+let isFilterDrawerOpen = (activeFaceFilter !== 'none' || activeColorFilter !== 'none' || activeWarpFilter !== 'none');
+let fxLoopRafId = null;
+let webcamGlFxEngine = null;
 let faceLandmarkerInstance = null;
 let faceLandmarkerLoadPromise = null;
 let faceFilterRafId = null;
@@ -1962,6 +1966,24 @@ const CAMERA_COLOR_FILTERS = [
   { id: 'bw', icon: '🖤', label: 'Trắng đen', cssFilter: 'grayscale(1) contrast(1.18) brightness(1.03)' }
 ];
 
+const CAMERA_WARP_FILTERS = [
+  { id: 'none', mode: 0, icon: '🚫', label: 'Bình thường', needsFace: false },
+  { id: 'hat_gao', mode: 1, icon: '🍚', label: 'Mặt hạt gạo', needsFace: true },
+  { id: 'banh_bau', mode: 2, icon: '🐡', label: 'Mặt bánh bầu', needsFace: true },
+  { id: 'light_tunnel', mode: 3, icon: '🌀', label: 'Đường hầm Ánh sáng', needsFace: false },
+  { id: 'stretch', mode: 4, icon: '↔️', label: 'Kéo giãn', needsFace: false },
+  { id: 'twirl', mode: 5, icon: '🌪️', label: 'Xoay tròn', needsFace: false },
+  { id: 'kaleidoscope', mode: 6, icon: '🔮', label: 'Kính vạn hoa', needsFace: false },
+  { id: 'squeeze', mode: 7, icon: '🥨', label: 'Vặn xoắn', needsFace: false },
+  { id: 'mirror', mode: 8, icon: '🪞', label: 'Đối xứng gương', needsFace: false },
+  { id: 'thermal', mode: 9, icon: '🌡️', label: 'Ảnh nhiệt', needsFace: false },
+  { id: 'xray', mode: 10, icon: '🩻', label: 'X-Quang', needsFace: false },
+  { id: 'fisheye', mode: 11, icon: '🐠', label: 'Mắt cá', needsFace: false },
+  { id: 'big_eyes', mode: 12, icon: '👽', label: 'Đầu to', needsFace: true }
+];
+
+const COLOR_FILTER_MODES = { none: 0, beauty: 1, warm: 2, peach: 3, film: 4, cool: 5, neon: 6, bw: 7 };
+
 function getColorFilterMeta(id) {
   return CAMERA_COLOR_FILTERS.find(f => f.id === id) || CAMERA_COLOR_FILTERS[0];
 }
@@ -1970,14 +1992,34 @@ function getArFilterMeta(id) {
   return CAMERA_AR_FILTERS.find(f => f.id === id) || CAMERA_AR_FILTERS[0];
 }
 
+function getWarpFilterMeta(id) {
+  return CAMERA_WARP_FILTERS.find(f => f.id === id) || CAMERA_WARP_FILTERS[0];
+}
+
+function needsFaceTracking() {
+  return activeFaceFilter !== 'none' || getWarpFilterMeta(activeWarpFilter).needsFace === true;
+}
+
 function renderCameraFilterCarousel() {
   const arRow = document.getElementById('webcam-ar-filter-row');
+  const warpRow = document.getElementById('webcam-warp-filter-row');
   const colorRow = document.getElementById('webcam-color-filter-row');
   if (arRow) {
     arRow.innerHTML = CAMERA_AR_FILTERS.map(f => {
       const active = f.id === activeFaceFilter;
       return `
         <button type="button" onclick="selectCameraArFilter('${f.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap transition shrink-0 ${active ? 'bg-amber-400 text-black shadow' : 'bg-white/10 text-gray-200 hover:bg-white/20'}">
+          <span>${f.icon}</span>
+          <span>${f.label}</span>
+        </button>
+      `;
+    }).join('');
+  }
+  if (warpRow) {
+    warpRow.innerHTML = CAMERA_WARP_FILTERS.map(f => {
+      const active = f.id === activeWarpFilter;
+      return `
+        <button type="button" onclick="selectCameraWarpFilter('${f.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap transition shrink-0 ${active ? 'bg-cyan-400 text-black shadow' : 'bg-white/10 text-gray-200 hover:bg-white/20'}">
           <span>${f.icon}</span>
           <span>${f.label}</span>
         </button>
@@ -2001,16 +2043,19 @@ function syncCameraFilterUI(isPreviewOpen = false) {
   const filterBtn = document.getElementById('btn-cam-filter');
   const filterLabel = document.getElementById('webcam-filter-btn-label');
   const drawer = document.getElementById('webcam-filter-drawer');
+  const fxCanvas = document.getElementById('webcam-fx-canvas');
   const arCanvas = document.getElementById('webcam-ar-canvas');
   const video = document.getElementById('webcam-video');
   const faceStatus = document.getElementById('webcam-face-status-pill');
 
-  const hasActiveFilter = activeFaceFilter !== 'none' || activeColorFilter !== 'none';
+  const hasActiveFilter = activeFaceFilter !== 'none' || activeColorFilter !== 'none' || activeWarpFilter !== 'none';
   if (filterBtn) filterBtn.classList.toggle('liquid-transform-active', hasActiveFilter || isFilterDrawerOpen);
   if (filterLabel) {
     const activeAr = getArFilterMeta(activeFaceFilter);
+    const activeWarp = getWarpFilterMeta(activeWarpFilter);
     const activeCol = getColorFilterMeta(activeColorFilter);
-    if (activeFaceFilter !== 'none') filterLabel.textContent = `${activeAr.icon} ${activeAr.label}`;
+    if (activeWarpFilter !== 'none') filterLabel.textContent = `${activeWarp.icon} ${activeWarp.label}`;
+    else if (activeFaceFilter !== 'none') filterLabel.textContent = `${activeAr.icon} ${activeAr.label}`;
     else if (activeColorFilter !== 'none') filterLabel.textContent = `${activeCol.icon} ${activeCol.label}`;
     else filterLabel.textContent = 'Filter';
   }
@@ -2018,7 +2063,11 @@ function syncCameraFilterUI(isPreviewOpen = false) {
     drawer.classList.toggle('hidden', isPreviewOpen || !isFilterDrawerOpen);
   }
   if (video) {
-    video.style.filter = getColorFilterMeta(activeColorFilter).cssFilter || 'none';
+    video.style.filter = (activeWarpFilter === 'none') ? (getColorFilterMeta(activeColorFilter).cssFilter || 'none') : 'none';
+  }
+  if (fxCanvas) {
+    const showFx = !isPreviewOpen && activeWarpFilter !== 'none' && Boolean(webcamStream);
+    fxCanvas.classList.toggle('hidden', !showFx);
   }
   if (arCanvas) {
     const showAr = !isPreviewOpen && activeFaceFilter !== 'none' && Boolean(webcamStream);
@@ -2028,8 +2077,10 @@ function syncCameraFilterUI(isPreviewOpen = false) {
       if (ctx) ctx.clearRect(0, 0, arCanvas.width, arCanvas.height);
     }
   }
-  if (faceStatus && activeFaceFilter === 'none') {
-    faceStatus.textContent = activeColorFilter !== 'none' ? `Màu: ${getColorFilterMeta(activeColorFilter).label}` : 'Chọn filter';
+  if (faceStatus && !needsFaceTracking()) {
+    if (activeWarpFilter !== 'none') faceStatus.textContent = `FX: ${getWarpFilterMeta(activeWarpFilter).label}`;
+    else if (activeColorFilter !== 'none') faceStatus.textContent = `Màu: ${getColorFilterMeta(activeColorFilter).label}`;
+    else faceStatus.textContent = 'Chọn filter';
     faceStatus.className = 'text-[10px] font-semibold text-gray-400';
   }
   renderCameraFilterCarousel();
@@ -2048,9 +2099,29 @@ async function selectCameraArFilter(filterId) {
   syncCameraFilterUI();
   try { navigator.vibrate?.(10); } catch (_) {}
 
-  if (filterId !== 'none' && webcamStream) {
+  if (needsFaceTracking() && webcamStream) {
     await startCameraFaceFilterLoop();
-  } else if (filterId === 'none') {
+  } else {
+    stopCameraFaceFilterLoop();
+  }
+}
+
+async function selectCameraWarpFilter(filterId) {
+  if (!CAMERA_WARP_FILTERS.some(f => f.id === filterId)) filterId = 'none';
+  activeWarpFilter = filterId;
+  saveState(LOCKET_STORAGE_KEYS.camWarpFilter, filterId);
+  syncCameraFilterUI();
+  try { navigator.vibrate?.(10); } catch (_) {}
+
+  if (filterId !== 'none' && webcamStream) {
+    startCameraFxLoop();
+  } else {
+    stopCameraFxLoop();
+  }
+
+  if (needsFaceTracking() && webcamStream) {
+    await startCameraFaceFilterLoop();
+  } else {
     stopCameraFaceFilterLoop();
   }
 }
@@ -2061,6 +2132,340 @@ function selectCameraColorFilter(filterId) {
   saveState(LOCKET_STORAGE_KEYS.camColorFilter, filterId);
   syncCameraFilterUI();
   try { navigator.vibrate?.(10); } catch (_) {}
+}
+
+// WebGL2/WebGL1 Fragment Shader for Photo Booth + TikTok Face Distortion Filters
+const FX_VERTEX_SHADER = `
+  attribute vec2 a_pos;
+  varying vec2 v_screenUv;
+  void main() {
+    gl_Position = vec4(a_pos, 0.0, 1.0);
+    v_screenUv = vec2(a_pos.x * 0.5 + 0.5, 0.5 - a_pos.y * 0.5);
+  }
+`;
+
+const FX_FRAGMENT_SHADER = `
+  precision highp float;
+  varying vec2 v_screenUv;
+  uniform sampler2D u_tex;
+  uniform float u_warpMode;
+  uniform float u_colorMode;
+  uniform vec2 u_faceCenter;
+  uniform float u_faceRadius;
+  uniform float u_flipH;
+  uniform float u_flipV;
+  uniform float u_rotateRad;
+  uniform float u_scale;
+  uniform float u_texAspect;
+
+  vec3 applyColorGrade(vec3 c, float cm, vec2 suv) {
+    float lum = dot(c, vec3(0.299, 0.587, 0.114));
+    if (abs(cm - 1.0) < 0.1) { // beauty
+      c = clamp((c - 0.5) * 0.95 + 0.5, 0.0, 1.0) * 1.06;
+      c = mix(vec3(lum), c, 1.10);
+      c = mix(c, vec3(1.0, 0.91, 0.87), 0.05);
+    } else if (abs(cm - 2.0) < 0.1) { // warm
+      c = mix(vec3(lum), c, 1.24);
+      c *= vec3(1.09, 1.03, 0.91);
+    } else if (abs(cm - 3.0) < 0.1) { // peach
+      c = mix(vec3(lum), c, 1.18);
+      c *= vec3(1.10, 0.98, 1.01);
+    } else if (abs(cm - 4.0) < 0.1) { // film
+      vec3 sepia = vec3(
+        dot(c, vec3(0.393, 0.769, 0.189)),
+        dot(c, vec3(0.349, 0.686, 0.168)),
+        dot(c, vec3(0.272, 0.534, 0.131))
+      );
+      c = mix(c, sepia, 0.34);
+      c = clamp((c - 0.5) * 1.12 + 0.5, 0.0, 1.0);
+      float vig = smoothstep(0.75, 0.32, length(suv - 0.5));
+      c *= mix(0.68, 1.0, vig);
+    } else if (abs(cm - 5.0) < 0.1) { // cool
+      c = clamp((c - 0.5) * 1.07 + 0.5, 0.0, 1.0);
+      c *= vec3(0.92, 1.03, 1.12);
+    } else if (abs(cm - 6.0) < 0.1) { // neon
+      c = mix(vec3(lum), c, 1.46);
+      c = clamp((c - 0.5) * 1.15 + 0.5, 0.0, 1.0);
+      c *= vec3(1.06, 0.92, 1.14);
+    } else if (abs(cm - 7.0) < 0.1) { // bw
+      float g = clamp((lum - 0.5) * 1.18 + 0.5, 0.0, 1.0);
+      c = vec3(g);
+    }
+    return clamp(c, 0.0, 1.0);
+  }
+
+  vec3 thermalRamp(float t) {
+    t = clamp(t, 0.0, 1.0);
+    if (t < 0.25) return mix(vec3(0.03, 0.05, 0.45), vec3(0.0, 0.75, 0.95), t / 0.25);
+    if (t < 0.50) return mix(vec3(0.0, 0.75, 0.95), vec3(0.05, 0.95, 0.30), (t - 0.25) / 0.25);
+    if (t < 0.75) return mix(vec3(0.05, 0.95, 0.30), vec3(1.0, 0.92, 0.05), (t - 0.50) / 0.25);
+    return mix(vec3(1.0, 0.92, 0.05), vec3(1.0, 0.12, 0.06), (t - 0.75) / 0.25);
+  }
+
+  void main() {
+    vec2 uv = v_screenUv;
+    float wm = u_warpMode;
+
+    if (abs(wm - 1.0) < 0.1) { // hat_gao (Pinched tiny face in center)
+      float rMax = clamp(u_faceRadius * 1.18, 0.16, 0.42);
+      vec2 d = uv - u_faceCenter;
+      float dist = length(d);
+      if (dist < rMax && dist > 0.0001) {
+        float k = dist / rMax;
+        float dNew = pow(k, 0.46) * rMax;
+        uv = u_faceCenter + (d / dist) * dNew;
+      }
+    } else if (abs(wm - 2.0) < 0.1) { // banh_bau (Chubby bloated cheeks & face)
+      vec2 c = vec2(u_faceCenter.x, clamp(u_faceCenter.y + u_faceRadius * 0.14, 0.16, 0.84));
+      float rMax = clamp(u_faceRadius * 1.55, 0.24, 0.52);
+      vec2 d = uv - c;
+      float dist = length(d);
+      if (dist < rMax && dist > 0.0001) {
+        float k = dist / rMax;
+        float dNew = mix(pow(k, 1.95), k, 0.12) * rMax;
+        uv = c + (d / dist) * dNew;
+      }
+    } else if (abs(wm - 3.0) < 0.1) { // light_tunnel (Photo Booth radial tunnel)
+      vec2 d = uv - 0.5;
+      float dist = length(d);
+      float rCore = 0.27;
+      if (dist > rCore) {
+        uv = 0.5 + (d / dist) * rCore;
+      }
+    } else if (abs(wm - 4.0) < 0.1) { // stretch (Photo Booth stretch)
+      vec2 d = uv - 0.5;
+      float sx = clamp(abs(d.x) * 2.0, 0.0, 1.0);
+      float sy = clamp(abs(d.y) * 2.0, 0.0, 1.0);
+      float newX = sign(d.x) * mix(pow(sx, 1.55), sx, 0.20) * 0.5;
+      float pullY = d.y * (1.0 + 0.34 * exp(-d.x * d.x * 12.0));
+      uv = vec2(0.5 + newX, 0.5 + clamp(pullY, -0.495, 0.495));
+      if (abs(uv.y - 0.5) > 0.495) uv.y = 0.5 + sign(sy) * 0.495;
+    } else if (abs(wm - 5.0) < 0.1) { // twirl (Photo Booth swirl)
+      vec2 d = uv - 0.5;
+      float dist = length(d);
+      float rMax = 0.48;
+      if (dist < rMax) {
+        float pct = 1.0 - dist / rMax;
+        float theta = pct * pct * 3.4;
+        float cs = cos(theta);
+        float sn = sin(theta);
+        uv = 0.5 + vec2(d.x * cs - d.y * sn, d.x * sn + d.y * cs);
+      }
+    } else if (abs(wm - 6.0) < 0.1) { // kaleidoscope (Photo Booth 6-way mirror mandala)
+      vec2 d = uv - 0.5;
+      float r = length(d);
+      float a = atan(d.y, d.x);
+      float seg = 3.14159265 / 3.0;
+      a = mod(a, seg);
+      if (a > seg * 0.5) a = seg - a;
+      uv = 0.5 + vec2(cos(a), sin(a)) * r;
+    } else if (abs(wm - 7.0) < 0.1) { // squeeze (Photo Booth pinch squeeze)
+      vec2 d = uv - 0.5;
+      float dist = length(d);
+      float rMax = 0.48;
+      if (dist < rMax && dist > 0.0001) {
+        float k = dist / rMax;
+        float dNew = pow(k, 0.45) * rMax;
+        uv = 0.5 + (d / dist) * dNew;
+      }
+    } else if (abs(wm - 8.0) < 0.1) { // mirror (Photo Booth half symmetry)
+      uv.x = uv.x < 0.5 ? uv.x : 1.0 - uv.x;
+    } else if (abs(wm - 11.0) < 0.1) { // fisheye
+      vec2 d = uv - 0.5;
+      float dist = length(d);
+      float rMax = 0.50;
+      if (dist < rMax && dist > 0.0001) {
+        float k = dist / rMax;
+        float dNew = pow(k, 1.65) * rMax;
+        uv = 0.5 + (d / dist) * dNew;
+      }
+    } else if (abs(wm - 12.0) < 0.1) { // big_eyes / big_head
+      vec2 c = vec2(u_faceCenter.x, clamp(u_faceCenter.y - u_faceRadius * 0.25, 0.15, 0.85));
+      float rMax = clamp(u_faceRadius * 1.40, 0.22, 0.48);
+      vec2 d = uv - c;
+      float dist = length(d);
+      if (dist < rMax && dist > 0.0001) {
+        float k = dist / rMax;
+        float dNew = pow(k, 1.82) * rMax;
+        uv = c + (d / dist) * dNew;
+      }
+    }
+
+    uv = clamp(uv, 0.001, 0.999);
+    vec2 p = (uv - 0.5) / max(1.0, u_scale);
+    float cr = cos(u_rotateRad);
+    float sr = sin(u_rotateRad);
+    p = vec2(p.x * cr + p.y * sr, -p.x * sr + p.y * cr);
+    if (u_flipH > 0.5) p.x = -p.x;
+    if (u_flipV > 0.5) p.y = -p.y;
+    if (u_texAspect > 1.0) p.x /= u_texAspect;
+    else p.y *= u_texAspect;
+
+    vec2 texUv = clamp(p + 0.5, 0.001, 0.999);
+    vec3 col = texture2D(u_tex, texUv).rgb;
+
+    if (abs(wm - 9.0) < 0.1) { // thermal
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      col = thermalRamp(pow(lum, 0.92));
+    } else if (abs(wm - 10.0) < 0.1) { // xray
+      float lum = 1.0 - dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(0.02, 0.04, 0.07), vec3(0.92, 0.96, 0.84), pow(clamp(lum, 0.0, 1.0), 1.45));
+    }
+
+    col = applyColorGrade(col, u_colorMode, v_screenUv);
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+function initWebcamGlFxEngine(canvas) {
+  if (!canvas) return null;
+  if (webcamGlFxEngine && webcamGlFxEngine.canvas === canvas) return webcamGlFxEngine;
+
+  const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, alpha: false, antialias: false })
+    || canvas.getContext('experimental-webgl', { preserveDrawingBuffer: true, alpha: false });
+  if (!gl) return null;
+
+  const compile = (type, src) => {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.warn('FX shader error:', gl.getShaderInfoLog(sh));
+      gl.deleteShader(sh);
+      return null;
+    }
+    return sh;
+  };
+
+  const vs = compile(gl.VERTEX_SHADER, FX_VERTEX_SHADER);
+  const fs = compile(gl.FRAGMENT_SHADER, FX_FRAGMENT_SHADER);
+  if (!vs || !fs) return null;
+
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    console.warn('FX program link error:', gl.getProgramInfoLog(prog));
+    return null;
+  }
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+  webcamGlFxEngine = {
+    canvas,
+    gl,
+    prog,
+    buf,
+    tex,
+    aPos: gl.getAttribLocation(prog, 'a_pos'),
+    uTex: gl.getUniformLocation(prog, 'u_tex'),
+    uWarpMode: gl.getUniformLocation(prog, 'u_warpMode'),
+    uColorMode: gl.getUniformLocation(prog, 'u_colorMode'),
+    uFaceCenter: gl.getUniformLocation(prog, 'u_faceCenter'),
+    uFaceRadius: gl.getUniformLocation(prog, 'u_faceRadius'),
+    uFlipH: gl.getUniformLocation(prog, 'u_flipH'),
+    uFlipV: gl.getUniformLocation(prog, 'u_flipV'),
+    uRotateRad: gl.getUniformLocation(prog, 'u_rotateRad'),
+    uScale: gl.getUniformLocation(prog, 'u_scale'),
+    uTexAspect: gl.getUniformLocation(prog, 'u_texAspect')
+  };
+  return webcamGlFxEngine;
+}
+
+function getScreenFaceCenterAndRadius(vw, vh) {
+  if (!lastSmoothedFaceLandmarks || lastSmoothedFaceLandmarks.length < 468) {
+    return { cx: 0.5, cy: 0.48, radius: 0.27 };
+  }
+  const nose = mapLandmarkToSquareCanvas(lastSmoothedFaceLandmarks[1], vw, vh, 1);
+  const le = mapLandmarkToSquareCanvas(lastSmoothedFaceLandmarks[33], vw, vh, 1);
+  const re = mapLandmarkToSquareCanvas(lastSmoothedFaceLandmarks[263], vw, vh, 1);
+  const eyeDist = Math.max(0.08, Math.hypot(re.x - le.x, re.y - le.y));
+  return {
+    cx: Math.max(0.15, Math.min(0.85, nose.x)),
+    cy: Math.max(0.15, Math.min(0.85, nose.y)),
+    radius: Math.max(0.16, Math.min(0.42, eyeDist * 1.45))
+  };
+}
+
+function renderWebglFxFrame(video) {
+  const fxCanvas = document.getElementById('webcam-fx-canvas');
+  if (!fxCanvas || !video || video.readyState < 2 || !video.videoWidth) return null;
+  const eng = initWebcamGlFxEngine(fxCanvas);
+  if (!eng) return null;
+
+  const { gl, prog, buf, tex } = eng;
+  const vw = video.videoWidth || 1080;
+  const vh = video.videoHeight || 1080;
+  const { digitalScale } = getCameraZoomBreakdown();
+  const faceMeta = getScreenFaceCenterAndRadius(vw, vh);
+  const warpMeta = getWarpFilterMeta(activeWarpFilter);
+
+  gl.viewport(0, 0, fxCanvas.width, fxCanvas.height);
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.enableVertexAttribArray(eng.aPos);
+  gl.vertexAttribPointer(eng.aPos, 2, gl.FLOAT, false, 0, 0);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+  gl.uniform1i(eng.uTex, 0);
+
+  gl.uniform1f(eng.uWarpMode, warpMeta.mode || 0);
+  gl.uniform1f(eng.uColorMode, COLOR_FILTER_MODES[activeColorFilter] || 0);
+  gl.uniform2f(eng.uFaceCenter, faceMeta.cx, faceMeta.cy);
+  gl.uniform1f(eng.uFaceRadius, faceMeta.radius);
+  gl.uniform1f(eng.uFlipH, getEffectiveFlipH() ? 1.0 : 0.0);
+  gl.uniform1f(eng.uFlipV, camFlipV ? 1.0 : 0.0);
+  gl.uniform1f(eng.uRotateRad, (camRotate * Math.PI) / 180);
+  gl.uniform1f(eng.uScale, Math.max(1, digitalScale));
+  gl.uniform1f(eng.uTexAspect, vw / Math.max(1, vh));
+
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  return fxCanvas;
+}
+
+function stopCameraFxLoop() {
+  if (fxLoopRafId) {
+    cancelAnimationFrame(fxLoopRafId);
+    fxLoopRafId = null;
+  }
+  syncCameraFilterUI();
+}
+
+function startCameraFxLoop() {
+  if (activeWarpFilter === 'none' || !webcamStream) {
+    stopCameraFxLoop();
+    return;
+  }
+  syncCameraFilterUI();
+  if (fxLoopRafId) cancelAnimationFrame(fxLoopRafId);
+
+  const step = () => {
+    if (activeWarpFilter === 'none' || !webcamStream) {
+      stopCameraFxLoop();
+      return;
+    }
+    const video = document.getElementById('webcam-video');
+    const isPreviewOpen =
+      !document.getElementById('webcam-photo-preview-overlay')?.classList.contains('hidden') ||
+      !document.getElementById('webcam-recorded-preview-overlay')?.classList.contains('hidden');
+    if (activeTab === 'post' && currentUploadMode === 'webcam' && !isPreviewOpen && video && video.readyState >= 2) {
+      renderWebglFxFrame(video);
+    }
+    fxLoopRafId = requestAnimationFrame(step);
+  };
+  fxLoopRafId = requestAnimationFrame(step);
 }
 
 async function ensureFaceLandmarkerLoaded() {
@@ -2625,7 +3030,7 @@ function stopCameraFaceFilterLoop() {
 }
 
 async function startCameraFaceFilterLoop() {
-  if (activeFaceFilter === 'none' || !webcamStream) {
+  if (!needsFaceTracking() || !webcamStream) {
     stopCameraFaceFilterLoop();
     return;
   }
@@ -2649,11 +3054,11 @@ async function startCameraFaceFilterLoop() {
     return;
   }
 
-  if (activeFaceFilter === 'none' || !webcamStream) return;
+  if (!needsFaceTracking() || !webcamStream) return;
   if (faceFilterRafId) cancelAnimationFrame(faceFilterRafId);
 
   const loop = (now) => {
-    if (activeFaceFilter === 'none' || !webcamStream) {
+    if (!needsFaceTracking() || !webcamStream) {
       stopCameraFaceFilterLoop();
       return;
     }
@@ -2670,7 +3075,6 @@ async function startCameraFaceFilterLoop() {
       currentUploadMode === 'webcam' &&
       !isPreviewOpen &&
       video &&
-      arCanvas &&
       video.readyState >= 2 &&
       video.videoWidth > 0 &&
       (now - faceLastDetectMs >= 32)
@@ -2698,11 +3102,13 @@ async function startCameraFaceFilterLoop() {
         }
       } catch (_) {}
 
-      const arCtx = arCanvas.getContext('2d');
-      if (arCtx) {
-        arCtx.clearRect(0, 0, arCanvas.width, arCanvas.height);
-        if (lastSmoothedFaceLandmarks) {
-          renderFaceArOverlay(arCtx, arCanvas.width, video.videoWidth, video.videoHeight, lastSmoothedFaceLandmarks, activeFaceFilter);
+      if (arCanvas && activeFaceFilter !== 'none') {
+        const arCtx = arCanvas.getContext('2d');
+        if (arCtx) {
+          arCtx.clearRect(0, 0, arCanvas.width, arCanvas.height);
+          if (lastSmoothedFaceLandmarks) {
+            renderFaceArOverlay(arCtx, arCanvas.width, video.videoWidth, video.videoHeight, lastSmoothedFaceLandmarks, activeFaceFilter);
+          }
         }
       }
     }
@@ -3471,7 +3877,10 @@ async function startWebcam(overrideDeviceId = null) {
     if (camGestureEnabled && webcamStream) {
       startCameraHandGestureLoop();
     }
-    if (activeFaceFilter !== 'none' && webcamStream) {
+    if (activeWarpFilter !== 'none' && webcamStream) {
+      startCameraFxLoop();
+    }
+    if (needsFaceTracking() && webcamStream) {
       startCameraFaceFilterLoop();
     }
   }
@@ -3813,6 +4222,7 @@ function stopWebcam() {
   cancelCameraCountdown();
   stopCameraHandGestureLoop();
   stopCameraFaceFilterLoop();
+  stopCameraFxLoop();
   if (hwZoomTimer) {
     clearTimeout(hwZoomTimer);
     hwZoomTimer = null;
@@ -3851,30 +4261,41 @@ function stopWebcam() {
 function drawTransformedSquareFrame(ctx, video, size) {
   const vw = video.videoWidth || 1080;
   const vh = video.videoHeight || 1080;
-  const baseCrop = Math.min(vw, vh);
-  const srcX = (vw - baseCrop) / 2;
-  const srcY = (vh - baseCrop) / 2;
-  const { digitalScale } = getCameraZoomBreakdown();
-  const safeScale = Math.max(1, digitalScale);
-  const colorMeta = getColorFilterMeta(activeColorFilter);
+  const fxCanvas = (activeWarpFilter !== 'none') ? renderWebglFxFrame(video) : null;
 
-  ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, size, size);
-  ctx.translate(size / 2, size / 2);
-  ctx.scale(safeScale, safeScale);
-  ctx.rotate((camRotate * Math.PI) / 180);
-  ctx.scale(getEffectiveFlipH() ? -1 : 1, camFlipV ? -1 : 1);
-  if (colorMeta.cssFilter && colorMeta.cssFilter !== 'none' && 'filter' in ctx) {
-    ctx.filter = colorMeta.cssFilter;
+  if (fxCanvas) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(fxCanvas, 0, 0, size, size);
+    ctx.restore();
+  } else {
+    const baseCrop = Math.min(vw, vh);
+    const srcX = (vw - baseCrop) / 2;
+    const srcY = (vh - baseCrop) / 2;
+    const { digitalScale } = getCameraZoomBreakdown();
+    const safeScale = Math.max(1, digitalScale);
+    const colorMeta = getColorFilterMeta(activeColorFilter);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, size, size);
+    ctx.translate(size / 2, size / 2);
+    ctx.scale(safeScale, safeScale);
+    ctx.rotate((camRotate * Math.PI) / 180);
+    ctx.scale(getEffectiveFlipH() ? -1 : 1, camFlipV ? -1 : 1);
+    if (colorMeta.cssFilter && colorMeta.cssFilter !== 'none' && 'filter' in ctx) {
+      ctx.filter = colorMeta.cssFilter;
+    }
+    ctx.drawImage(video, srcX, srcY, baseCrop, baseCrop, -size / 2, -size / 2, size, size);
+    if ('filter' in ctx) ctx.filter = 'none';
+    ctx.restore();
+
+    drawColorPostEffects(ctx, size, activeColorFilter);
   }
-  ctx.drawImage(video, srcX, srcY, baseCrop, baseCrop, -size / 2, -size / 2, size, size);
-  if ('filter' in ctx) ctx.filter = 'none';
-  ctx.restore();
 
-  drawColorPostEffects(ctx, size, activeColorFilter);
   if (activeFaceFilter !== 'none' && lastSmoothedFaceLandmarks) {
     renderFaceArOverlay(ctx, size, vw, vh, lastSmoothedFaceLandmarks, activeFaceFilter);
   }
@@ -4109,7 +4530,7 @@ function startWebcamRecording() {
   const needsCanvasTransform = Boolean(
     camFlipH || camFlipV || camRotate !== 0 || digitalScale !== 1 ||
     currentFacingMode === 'user' || isNonSquare ||
-    activeFaceFilter !== 'none' || activeColorFilter !== 'none'
+    activeFaceFilter !== 'none' || activeColorFilter !== 'none' || activeWarpFilter !== 'none'
   );
 
   if (needsCanvasTransform && videoEl && typeof HTMLCanvasElement.prototype.captureStream === 'function') {
