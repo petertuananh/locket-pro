@@ -102,7 +102,8 @@ let gestureCooldownUntil = 0;
 let activeFaceFilter = getSavedState(LOCKET_STORAGE_KEYS.camArFilter, 'none');
 let activeColorFilter = getSavedState(LOCKET_STORAGE_KEYS.camColorFilter, 'none');
 let activeWarpFilter = getSavedState(LOCKET_STORAGE_KEYS.camWarpFilter, 'none');
-let isFilterDrawerOpen = (activeFaceFilter !== 'none' || activeColorFilter !== 'none' || activeWarpFilter !== 'none');
+let isFilterDrawerOpen = false;
+let activeEffectsSheetTab = 'ar';
 let fxLoopRafId = null;
 let webcamGlFxEngine = null;
 let faceLandmarkerInstance = null;
@@ -310,6 +311,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   initMobileSwipeGestures();
   initCameraZoomGestures();
+  initCameraEffectsSheetGestures();
   initPhotoShutterHoldGesture();
   lucide.createIcons();
 });
@@ -1893,27 +1895,26 @@ function syncCameraGridAndTimerUI() {
 
   const timerBtn = document.getElementById('btn-cam-timer');
   const timerLabel = document.getElementById('webcam-timer-label');
-  const timerOptions = document.getElementById('webcam-timer-options');
-  const durationOptions = document.getElementById('webcam-duration-options');
   const gestureBtn = document.getElementById('btn-cam-gesture');
   const gestureHud = document.getElementById('webcam-gesture-hud');
 
-  if (timerBtn) timerBtn.classList.toggle('liquid-transform-active', camTimerSeconds > 0 || isTimerDrawerOpen);
-  if (timerLabel) timerLabel.textContent = camTimerSeconds > 0 ? `Hẹn giờ ${camTimerSeconds}s` : 'Hẹn giờ';
+  if (timerBtn) timerBtn.classList.toggle('liquid-transform-active', camTimerSeconds > 0 || camRecordDuration !== 30);
+  if (timerLabel) {
+    if (camTimerSeconds > 0) timerLabel.textContent = `Hẹn giờ ${camTimerSeconds}s`;
+    else if (webcamMode === 'video' && camRecordDuration !== 30) timerLabel.textContent = `Quay ${camRecordDuration}s`;
+    else timerLabel.textContent = 'Hẹn giờ';
+  }
   if (gestureBtn) gestureBtn.classList.toggle('liquid-transform-active', camGestureEnabled);
 
   const isPreviewOpen =
     !document.getElementById('webcam-photo-preview-overlay')?.classList.contains('hidden') ||
     !document.getElementById('webcam-recorded-preview-overlay')?.classList.contains('hidden');
 
-  if (timerOptions) {
-    timerOptions.classList.toggle('hidden', isPreviewOpen || !(isTimerDrawerOpen || camTimerSeconds > 0));
-  }
-  if (durationOptions) {
-    durationOptions.classList.toggle('hidden', isPreviewOpen || webcamMode !== 'video');
-  }
   if (gestureHud) {
     gestureHud.classList.toggle('hidden', isPreviewOpen || !camGestureEnabled || !webcamStream);
+  }
+  if (isPreviewOpen && isFilterDrawerOpen && typeof closeCameraEffectsSheet === 'function') {
+    closeCameraEffectsSheet();
   }
 
   if (typeof syncCameraFilterUI === 'function') {
@@ -1924,16 +1925,16 @@ function syncCameraGridAndTimerUI() {
     const val = parseInt(chip.dataset.delay, 10);
     const active = val === camTimerSeconds;
     chip.className = active
-      ? 'cam-timer-chip px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black shadow transition'
-      : 'cam-timer-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition';
+      ? 'cam-timer-chip px-3 py-1.5 rounded-full text-xs font-bold bg-amber-400 text-black shadow transition'
+      : 'cam-timer-chip px-3 py-1.5 rounded-full text-xs font-bold text-gray-200 bg-white/10 hover:bg-white/20 transition';
   });
 
   document.querySelectorAll('.cam-duration-chip').forEach(chip => {
     const val = parseInt(chip.dataset.duration, 10);
     const active = val === camRecordDuration;
     chip.className = active
-      ? 'cam-duration-chip px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow transition'
-      : 'cam-duration-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition';
+      ? 'cam-duration-chip px-3 py-1.5 rounded-full text-xs font-bold bg-rose-500 text-white shadow transition'
+      : 'cam-duration-chip px-3 py-1.5 rounded-full text-xs font-bold text-gray-200 bg-white/10 hover:bg-white/20 transition';
   });
 }
 
@@ -2000,49 +2001,184 @@ function needsFaceTracking() {
   return activeFaceFilter !== 'none' || getWarpFilterMeta(activeWarpFilter).needsFace === true;
 }
 
+function renderTikTokFilterTiles(items, activeId, clickHandlerName, activeRingClass) {
+  return items.map(f => {
+    const active = f.id === activeId;
+    return `
+      <button type="button" onclick="${clickHandlerName}('${f.id}')" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition active:scale-95 ${active ? activeRingClass : 'border-white/10 bg-white/5 hover:bg-white/15 text-gray-200'}">
+        <span class="w-10 h-10 rounded-full flex items-center justify-center text-xl ${active ? 'bg-black/15' : 'bg-white/10'}">${f.icon}</span>
+        <span class="text-[10px] font-bold leading-tight text-center line-clamp-1 w-full">${f.label}</span>
+      </button>
+    `;
+  }).join('');
+}
+
 function renderCameraFilterCarousel() {
   const arRow = document.getElementById('webcam-ar-filter-row');
   const warpRow = document.getElementById('webcam-warp-filter-row');
   const colorRow = document.getElementById('webcam-color-filter-row');
   if (arRow) {
-    arRow.innerHTML = CAMERA_AR_FILTERS.map(f => {
-      const active = f.id === activeFaceFilter;
-      return `
-        <button type="button" onclick="selectCameraArFilter('${f.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap transition shrink-0 ${active ? 'bg-amber-400 text-black shadow' : 'bg-white/10 text-gray-200 hover:bg-white/20'}">
-          <span>${f.icon}</span>
-          <span>${f.label}</span>
-        </button>
-      `;
-    }).join('');
+    arRow.innerHTML = renderTikTokFilterTiles(
+      CAMERA_AR_FILTERS,
+      activeFaceFilter,
+      'selectCameraArFilter',
+      'border-amber-400 bg-amber-400/20 text-amber-200 ring-2 ring-amber-400/40'
+    );
   }
   if (warpRow) {
-    warpRow.innerHTML = CAMERA_WARP_FILTERS.map(f => {
-      const active = f.id === activeWarpFilter;
-      return `
-        <button type="button" onclick="selectCameraWarpFilter('${f.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap transition shrink-0 ${active ? 'bg-cyan-400 text-black shadow' : 'bg-white/10 text-gray-200 hover:bg-white/20'}">
-          <span>${f.icon}</span>
-          <span>${f.label}</span>
-        </button>
-      `;
-    }).join('');
+    warpRow.innerHTML = renderTikTokFilterTiles(
+      CAMERA_WARP_FILTERS,
+      activeWarpFilter,
+      'selectCameraWarpFilter',
+      'border-cyan-400 bg-cyan-400/20 text-cyan-200 ring-2 ring-cyan-400/40'
+    );
   }
   if (colorRow) {
-    colorRow.innerHTML = CAMERA_COLOR_FILTERS.map(f => {
-      const active = f.id === activeColorFilter;
-      return `
-        <button type="button" onclick="selectCameraColorFilter('${f.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap transition shrink-0 ${active ? 'bg-rose-500 text-white shadow' : 'bg-white/10 text-gray-200 hover:bg-white/20'}">
-          <span>${f.icon}</span>
-          <span>${f.label}</span>
-        </button>
-      `;
-    }).join('');
+    colorRow.innerHTML = renderTikTokFilterTiles(
+      CAMERA_COLOR_FILTERS,
+      activeColorFilter,
+      'selectCameraColorFilter',
+      'border-rose-400 bg-rose-500/25 text-rose-200 ring-2 ring-rose-400/40'
+    );
+  }
+}
+
+function switchEffectsSheetTab(tabId) {
+  const valid = ['ar', 'warp', 'color', 'timer'];
+  activeEffectsSheetTab = valid.includes(tabId) ? tabId : 'ar';
+  const activeColors = {
+    ar: 'bg-amber-400 text-black shadow font-bold',
+    warp: 'bg-cyan-400 text-black shadow font-bold',
+    color: 'bg-rose-500 text-white shadow font-bold',
+    timer: 'bg-amber-400 text-black shadow font-bold'
+  };
+  valid.forEach(id => {
+    const btn = document.getElementById(`effects-tab-${id}`);
+    const pane = document.getElementById(`effects-pane-${id}`);
+    const isActive = id === activeEffectsSheetTab;
+    if (btn) {
+      btn.className = `effects-tab-btn px-3 py-1.5 rounded-full text-[11px] whitespace-nowrap shrink-0 transition ${isActive ? activeColors[id] : 'font-semibold bg-white/10 text-gray-200 hover:bg-white/20'}`;
+    }
+    if (pane) pane.classList.toggle('hidden', !isActive);
+  });
+}
+
+function openCameraEffectsSheet(tab = null) {
+  const sheet = document.getElementById('webcam-effects-sheet');
+  const backdrop = document.getElementById('webcam-effects-backdrop');
+  const panel = document.getElementById('webcam-effects-panel');
+  if (!sheet) return;
+
+  let targetTab = tab;
+  if (!targetTab) {
+    if (activeWarpFilter !== 'none') targetTab = 'warp';
+    else if (activeFaceFilter !== 'none') targetTab = 'ar';
+    else if (activeColorFilter !== 'none') targetTab = 'color';
+    else targetTab = activeEffectsSheetTab || 'ar';
+  }
+  switchEffectsSheetTab(targetTab);
+  isFilterDrawerOpen = true;
+  if (backdrop) backdrop.classList.remove('hidden');
+  if (panel) panel.style.transform = '';
+  sheet.classList.remove('translate-y-full', 'pointer-events-none');
+  sheet.classList.add('translate-y-0');
+  syncCameraFilterUI();
+  try { navigator.vibrate?.(10); } catch (_) {}
+}
+
+function closeCameraEffectsSheet() {
+  const sheet = document.getElementById('webcam-effects-sheet');
+  const backdrop = document.getElementById('webcam-effects-backdrop');
+  const panel = document.getElementById('webcam-effects-panel');
+  isFilterDrawerOpen = false;
+  if (panel) panel.style.transform = '';
+  if (sheet) {
+    sheet.classList.add('translate-y-full', 'pointer-events-none');
+    sheet.classList.remove('translate-y-0');
+  }
+  if (backdrop) backdrop.classList.add('hidden');
+  syncCameraFilterUI();
+}
+
+async function clearAllCameraEffects() {
+  activeFaceFilter = 'none';
+  activeWarpFilter = 'none';
+  activeColorFilter = 'none';
+  saveState(LOCKET_STORAGE_KEYS.camArFilter, 'none');
+  saveState(LOCKET_STORAGE_KEYS.camWarpFilter, 'none');
+  saveState(LOCKET_STORAGE_KEYS.camColorFilter, 'none');
+  stopCameraFxLoop();
+  stopCameraFaceFilterLoop();
+  syncCameraFilterUI();
+  showToast('Đã đưa bộ lọc về camera gốc', 'info');
+}
+
+function initCameraEffectsSheetGestures() {
+  const dragArea = document.getElementById('webcam-effects-drag-area');
+  const panel = document.getElementById('webcam-effects-panel');
+  const webcamZone = document.getElementById('webcam-zone');
+
+  if (dragArea && panel) {
+    let startY = 0;
+    let deltaY = 0;
+    dragArea.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      startY = e.touches[0].clientY;
+      deltaY = 0;
+      panel.style.transition = 'none';
+    }, { passive: true });
+    dragArea.addEventListener('touchmove', (e) => {
+      if (!startY || e.touches.length !== 1) return;
+      deltaY = Math.max(0, e.touches[0].clientY - startY);
+      if (deltaY > 0) panel.style.transform = `translateY(${deltaY}px)`;
+    }, { passive: true });
+    dragArea.addEventListener('touchend', () => {
+      panel.style.transition = '';
+      if (deltaY > 52) {
+        closeCameraEffectsSheet();
+      } else {
+        panel.style.transform = '';
+      }
+      startY = 0;
+      deltaY = 0;
+    }, { passive: true });
+  }
+
+  // Kéo từ phần dưới màn hình camera lên để mở bảng Filter kiểu TikTok
+  if (webcamZone) {
+    let upStartX = 0;
+    let upStartY = 0;
+    let canSwipeUp = false;
+    webcamZone.addEventListener('touchstart', (e) => {
+      if (activeTab !== 'post' || currentUploadMode !== 'webcam' || isFilterDrawerOpen || e.touches.length !== 1) {
+        canSwipeUp = false;
+        return;
+      }
+      // Không kích hoạt khi đang chạm bên trong viewfinder (để dành cho pinch zoom) hoặc nút chụp
+      if (e.target.closest('#webcam-viewfinder, #btn-webcam-photo-snap, #btn-webcam-video-record')) {
+        canSwipeUp = false;
+        return;
+      }
+      upStartX = e.touches[0].clientX;
+      upStartY = e.touches[0].clientY;
+      canSwipeUp = true;
+    }, { passive: true });
+
+    webcamZone.addEventListener('touchend', (e) => {
+      if (!canSwipeUp || e.changedTouches.length !== 1) return;
+      canSwipeUp = false;
+      const dx = e.changedTouches[0].clientX - upStartX;
+      const dy = e.changedTouches[0].clientY - upStartY;
+      if (dy < -42 && Math.abs(dy) > Math.abs(dx) * 1.35) {
+        openCameraEffectsSheet();
+      }
+    }, { passive: true });
   }
 }
 
 function syncCameraFilterUI(isPreviewOpen = false) {
   const filterBtn = document.getElementById('btn-cam-filter');
   const filterLabel = document.getElementById('webcam-filter-btn-label');
-  const drawer = document.getElementById('webcam-filter-drawer');
   const fxCanvas = document.getElementById('webcam-fx-canvas');
   const arCanvas = document.getElementById('webcam-ar-canvas');
   const video = document.getElementById('webcam-video');
@@ -2058,9 +2194,6 @@ function syncCameraFilterUI(isPreviewOpen = false) {
     else if (activeFaceFilter !== 'none') filterLabel.textContent = `${activeAr.icon} ${activeAr.label}`;
     else if (activeColorFilter !== 'none') filterLabel.textContent = `${activeCol.icon} ${activeCol.label}`;
     else filterLabel.textContent = 'Filter';
-  }
-  if (drawer) {
-    drawer.classList.toggle('hidden', isPreviewOpen || !isFilterDrawerOpen);
   }
   if (video) {
     video.style.filter = (activeWarpFilter === 'none') ? (getColorFilterMeta(activeColorFilter).cssFilter || 'none') : 'none';
@@ -2087,9 +2220,8 @@ function syncCameraFilterUI(isPreviewOpen = false) {
 }
 
 function toggleCameraFilterDrawer() {
-  isFilterDrawerOpen = !isFilterDrawerOpen;
-  syncCameraFilterUI();
-  try { navigator.vibrate?.(10); } catch (_) {}
+  if (isFilterDrawerOpen) closeCameraEffectsSheet();
+  else openCameraEffectsSheet();
 }
 
 async function selectCameraArFilter(filterId) {
@@ -3408,9 +3540,7 @@ function toggleCameraGrid() {
 }
 
 function toggleCameraTimerPanel() {
-  isTimerDrawerOpen = !isTimerDrawerOpen;
-  syncCameraGridAndTimerUI();
-  try { navigator.vibrate?.(10); } catch (_) {}
+  openCameraEffectsSheet('timer');
 }
 
 function setCameraTimerDelay(seconds) {
@@ -4223,6 +4353,7 @@ function stopWebcam() {
   stopCameraHandGestureLoop();
   stopCameraFaceFilterLoop();
   stopCameraFxLoop();
+  if (isFilterDrawerOpen) closeCameraEffectsSheet();
   if (hwZoomTimer) {
     clearTimeout(hwZoomTimer);
     hwZoomTimer = null;

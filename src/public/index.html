@@ -490,95 +490,40 @@
               </div>
             </div>
 
-            <!-- Transform Tools Bar: Flip H/V, Rotate 90deg, 3x3 Grid, Timer -->
-            <div id="webcam-transform-bar" class="flex flex-wrap items-center justify-center gap-1.5 p-1 rounded-full liquid-segment">
-              <button type="button" onclick="toggleWebcamFlipH()" id="btn-cam-flip-h" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Lật ngang khung hình">
-                <i data-lucide="flip-horizontal-2" class="w-3.5 h-3.5 text-amber-400"></i>
-                <span>Lật ngang</span>
-              </button>
-              <button type="button" onclick="toggleWebcamFlipV()" id="btn-cam-flip-v" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Lật dọc khung hình">
-                <i data-lucide="flip-vertical-2" class="w-3.5 h-3.5 text-amber-400"></i>
-                <span>Lật dọc</span>
-              </button>
-              <button type="button" onclick="rotateWebcam()" id="btn-cam-rotate" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Xoay khung hình 90°">
-                <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-amber-400"></i>
-                <span id="webcam-rotate-label">Xoay 90°</span>
-              </button>
-              <button type="button" onclick="toggleCameraGrid()" id="btn-cam-grid" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Bật/Tắt lưới căn bố cục 3x3">
-                <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
-                <span>Lưới</span>
-              </button>
-              <button type="button" onclick="toggleCameraTimerPanel()" id="btn-cam-timer" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Hẹn giờ đếm ngược chụp / quay">
-                <i data-lucide="timer" class="w-3.5 h-3.5 text-amber-400"></i>
-                <span id="webcam-timer-label">Hẹn giờ</span>
-              </button>
-              <button type="button" onclick="toggleCameraHandGesture()" id="btn-cam-gesture" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Xòe bàn tay rồi nắm lại để chụp ảnh hoặc bắt đầu / dừng quay">
-                <i data-lucide="hand" class="w-3.5 h-3.5 text-amber-400"></i>
-                <span>Xòe → Nắm</span>
-              </button>
-              <button type="button" onclick="toggleCameraFilterDrawer()" id="btn-cam-filter" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Mở bộ lọc khuôn mặt AR & màu đẹp như TikTok / Messenger">
+            <!-- Compact Single-Row Camera Toolbar Strip (Scrolls horizontally on mobile; wraps cleanly on desktop) -->
+            <div id="webcam-transform-bar" class="w-full max-w-[min(94vw,540px)] flex items-center justify-start lg:justify-center lg:flex-wrap gap-1 p-1 rounded-full liquid-segment overflow-x-auto no-scrollbar">
+              <button type="button" onclick="openCameraEffectsSheet()" id="btn-cam-filter" class="px-3 py-1.5 rounded-full text-[11px] font-bold text-amber-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition whitespace-nowrap shrink-0" title="Mở bảng Filter AR, Méo mặt Photo Booth & Làm đẹp kiểu TikTok">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
                 <span id="webcam-filter-btn-label">Filter</span>
               </button>
-              <button type="button" onclick="resetWebcamTransform()" id="btn-cam-reset-transform" class="hidden px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-rose-300 hover:text-rose-200 hover:bg-rose-500/20 flex items-center gap-1 transition" title="Đưa về góc mặc định">
+              <button type="button" onclick="openCameraEffectsSheet('timer')" id="btn-cam-timer" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition whitespace-nowrap shrink-0" title="Hẹn giờ đếm ngược chụp / quay">
+                <i data-lucide="timer" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span id="webcam-timer-label">Hẹn giờ</span>
+              </button>
+              <button type="button" onclick="toggleCameraGrid()" id="btn-cam-grid" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition whitespace-nowrap shrink-0" title="Bật/Tắt lưới căn bố cục 3x3">
+                <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+                <span>Lưới</span>
+              </button>
+              <button type="button" onclick="toggleCameraHandGesture()" id="btn-cam-gesture" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition whitespace-nowrap shrink-0" title="Xòe bàn tay rồi nắm lại để chụp ảnh hoặc bắt đầu / dừng quay">
+                <i data-lucide="hand" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Xòe → Nắm</span>
+              </button>
+              <button type="button" onclick="toggleWebcamFlipH()" id="btn-cam-flip-h" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition whitespace-nowrap shrink-0" title="Lật ngang khung hình">
+                <i data-lucide="flip-horizontal-2" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Lật ngang</span>
+              </button>
+              <button type="button" onclick="toggleWebcamFlipV()" id="btn-cam-flip-v" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition whitespace-nowrap shrink-0" title="Lật dọc khung hình">
+                <i data-lucide="flip-vertical-2" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Lật dọc</span>
+              </button>
+              <button type="button" onclick="rotateWebcam()" id="btn-cam-rotate" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition whitespace-nowrap shrink-0" title="Xoay khung hình 90°">
+                <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span id="webcam-rotate-label">Xoay 90°</span>
+              </button>
+              <button type="button" onclick="resetWebcamTransform()" id="btn-cam-reset-transform" class="hidden px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-rose-300 hover:text-rose-200 hover:bg-rose-500/20 flex items-center gap-1 transition whitespace-nowrap shrink-0" title="Đưa về góc mặc định">
                 <i data-lucide="x" class="w-3 h-3"></i>
                 <span>Reset</span>
               </button>
-            </div>
-
-            <!-- TikTok / Messenger AR Face & Color Filters Drawer -->
-            <div id="webcam-filter-drawer" class="hidden w-full max-w-[min(94vw,460px)] space-y-1.5 px-1">
-              <div class="p-2 rounded-2xl liquid-segment space-y-2">
-                <div class="flex items-center justify-between px-1">
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1">
-                    <i data-lucide="smile" class="w-3 h-3"></i>
-                    <span>AR Nhận diện khuôn mặt</span>
-                  </span>
-                  <span id="webcam-face-status-pill" class="text-[10px] font-semibold text-gray-400">Sẵn sàng</span>
-                </div>
-                <div id="webcam-ar-filter-row" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
-                <div class="flex items-center justify-between px-1 pt-0.5 border-t border-white/10">
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1">
-                    <i data-lucide="aperture" class="w-3 h-3"></i>
-                    <span>Méo mặt & Photo Booth</span>
-                  </span>
-                </div>
-                <div id="webcam-warp-filter-row" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
-                <div class="flex items-center justify-between px-1 pt-0.5 border-t border-white/10">
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-rose-300 flex items-center gap-1">
-                    <i data-lucide="wand-2" class="w-3 h-3"></i>
-                    <span>Màu & Làm đẹp</span>
-                  </span>
-                </div>
-                <div id="webcam-color-filter-row" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
-              </div>
-            </div>
-
-            <!-- Timer & Auto-Stop Video Duration Strip -->
-            <div id="webcam-timer-controls-wrap" class="flex flex-wrap items-center justify-center gap-2">
-              <!-- Countdown Delay Selector (Opened via Hẹn giờ button or when timer > 0) -->
-              <div id="webcam-timer-options" class="hidden flex items-center gap-1 p-1 rounded-full liquid-segment">
-                <span class="px-2 text-[10px] font-bold text-gray-300 flex items-center gap-1">
-                  <i data-lucide="timer" class="w-3 h-3 text-amber-400"></i>
-                  <span>Đếm ngược:</span>
-                </span>
-                <button type="button" onclick="setCameraTimerDelay(0)" data-delay="0" class="cam-timer-chip px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black shadow transition">Tắt</button>
-                <button type="button" onclick="setCameraTimerDelay(3)" data-delay="3" class="cam-timer-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition">3s</button>
-                <button type="button" onclick="setCameraTimerDelay(5)" data-delay="5" class="cam-timer-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition">5s</button>
-                <button type="button" onclick="setCameraTimerDelay(10)" data-delay="10" class="cam-timer-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition">10s</button>
-              </div>
-
-              <!-- Auto-Stop Recording Duration Selector (Shown in Video mode or when Timer is open in Video mode) -->
-              <div id="webcam-duration-options" class="hidden flex items-center gap-1 p-1 rounded-full liquid-segment">
-                <span class="px-2 text-[10px] font-bold text-gray-300 flex items-center gap-1">
-                  <i data-lucide="clock" class="w-3 h-3 text-rose-400"></i>
-                  <span>Tự dừng:</span>
-                </span>
-                <button type="button" onclick="setRecordAutoStopDuration(5)" data-duration="5" class="cam-duration-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition">5s</button>
-                <button type="button" onclick="setRecordAutoStopDuration(10)" data-duration="10" class="cam-duration-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition">10s</button>
-                <button type="button" onclick="setRecordAutoStopDuration(15)" data-duration="15" class="cam-duration-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition">15s</button>
-                <button type="button" onclick="setRecordAutoStopDuration(30)" data-duration="30" class="cam-duration-chip px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow transition">30s</button>
-              </div>
             </div>
 
             <!-- Iconic Locket & iPhone Main Shutter Row -->
@@ -620,15 +565,19 @@
               </button>
             </div>
 
-            <!-- Bottom Camera Navigation Footer (History & Mobile Quick Jump to Presets) -->
-            <div class="flex flex-wrap items-center justify-center gap-2.5 pb-0.5">
-              <button type="button" onclick="if(document.getElementById('webcam-zone').classList.contains('camera-true-fullscreen')) toggleCameraFullscreen(); switchTab('feed');" class="px-4 py-1.5 rounded-full liquid-btn text-xs font-bold text-gray-100 flex items-center gap-1.5">
+            <!-- Bottom Camera Navigation Footer (History, Swipe-up Filter Trigger, Presets) -->
+            <div id="webcam-bottom-actions" class="flex flex-wrap items-center justify-center gap-2 pb-0.5">
+              <button type="button" onclick="if(document.getElementById('webcam-zone').classList.contains('camera-true-fullscreen')) toggleCameraFullscreen(); switchTab('feed');" class="px-3.5 py-1.5 rounded-full liquid-btn text-xs font-bold text-gray-100 flex items-center gap-1.5">
                 <i data-lucide="history" class="w-3.5 h-3.5 text-amber-400"></i>
-                <span>History / Bảng tin</span>
+                <span>History</span>
               </button>
-              <button type="button" onclick="scrollToPostComposer()" class="px-4 py-1.5 rounded-full liquid-btn text-xs font-bold text-amber-300 flex items-center gap-1.5">
+              <button type="button" id="webcam-swipe-up-trigger" onclick="openCameraEffectsSheet()" class="px-3.5 py-1.5 rounded-full liquid-btn text-xs font-bold text-cyan-300 border border-cyan-400/35 flex items-center gap-1.5">
+                <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                <span>Filter & Hiệu ứng</span>
+              </button>
+              <button type="button" onclick="scrollToPostComposer()" class="px-3.5 py-1.5 rounded-full liquid-btn text-xs font-bold text-amber-300 flex items-center gap-1.5">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                <span>158 Presets & Tùy chỉnh ↓</span>
+                <span>158 Presets ↓</span>
               </button>
             </div>
 
@@ -1910,6 +1859,78 @@
       <span>Cài đặt</span>
     </button>
   </nav>
+
+  <!-- TikTok-Style Swipe-Up Camera Effects & Timer Bottom Sheet -->
+  <div id="webcam-effects-backdrop" onclick="closeCameraEffectsSheet()" class="hidden fixed inset-0 z-[84] bg-black/25 transition-opacity duration-200"></div>
+  <div id="webcam-effects-sheet" class="fixed inset-x-0 bottom-0 z-[85] translate-y-full pointer-events-none transition-transform duration-300 ease-out">
+    <div id="webcam-effects-panel" class="pointer-events-auto max-w-xl mx-auto rounded-t-[28px] lg:rounded-3xl lg:mb-5 bg-black/75 backdrop-blur-2xl border border-white/20 shadow-[0_-18px_60px_rgba(0,0,0,0.85)] overflow-hidden" style="padding-bottom: max(14px, env(safe-area-inset-bottom));">
+      <!-- Drag Handle & Sheet Header -->
+      <div id="webcam-effects-drag-area" class="pt-2.5 pb-2 px-4 flex flex-col gap-2 border-b border-white/10 select-none" style="touch-action: none;">
+        <div class="w-11 h-1.5 rounded-full bg-white/35 mx-auto"></div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs font-extrabold text-white flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>Hiệu ứng & Bộ lọc</span>
+            </span>
+            <span id="webcam-face-status-pill" class="text-[10px] font-semibold text-gray-400 truncate">Sẵn sàng</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="clearAllCameraEffects()" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-rose-300 transition">Đặt lại gốc</button>
+            <button type="button" onclick="closeCameraEffectsSheet()" class="px-3 py-1 rounded-full bg-amber-400 text-black text-[11px] font-bold shadow transition active:scale-95">Xong</button>
+          </div>
+        </div>
+
+        <!-- TikTok Sheet Category Tabs -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+          <button type="button" onclick="switchEffectsSheetTab('ar')" id="effects-tab-ar" class="effects-tab-btn px-3 py-1.5 rounded-full text-[11px] font-bold bg-amber-400 text-black whitespace-nowrap shrink-0 transition">🎭 AR Mặt</button>
+          <button type="button" onclick="switchEffectsSheetTab('warp')" id="effects-tab-warp" class="effects-tab-btn px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/10 text-gray-200 hover:bg-white/20 whitespace-nowrap shrink-0 transition">🌀 Méo & Booth</button>
+          <button type="button" onclick="switchEffectsSheetTab('color')" id="effects-tab-color" class="effects-tab-btn px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/10 text-gray-200 hover:bg-white/20 whitespace-nowrap shrink-0 transition">🎨 Màu đẹp</button>
+          <button type="button" onclick="switchEffectsSheetTab('timer')" id="effects-tab-timer" class="effects-tab-btn px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/10 text-gray-200 hover:bg-white/20 whitespace-nowrap shrink-0 transition">⏱ Hẹn giờ</button>
+        </div>
+      </div>
+
+      <!-- TikTok Sheet Body Panels -->
+      <div class="p-3.5 max-h-[38dvh] overflow-y-auto">
+        <div id="effects-pane-ar" class="effects-pane">
+          <div id="webcam-ar-filter-row" class="grid grid-cols-4 sm:grid-cols-5 gap-2"></div>
+        </div>
+        <div id="effects-pane-warp" class="effects-pane hidden">
+          <div id="webcam-warp-filter-row" class="grid grid-cols-4 sm:grid-cols-5 gap-2"></div>
+        </div>
+        <div id="effects-pane-color" class="effects-pane hidden">
+          <div id="webcam-color-filter-row" class="grid grid-cols-4 gap-2"></div>
+        </div>
+        <div id="effects-pane-timer" class="effects-pane hidden space-y-3 py-1">
+          <div id="webcam-timer-options" class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/5 border border-white/10">
+            <span class="text-xs font-bold text-gray-200 flex items-center gap-1.5">
+              <i data-lucide="timer" class="w-4 h-4 text-amber-400"></i>
+              <span>Đếm ngược trước khi chụp/quay</span>
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="setCameraTimerDelay(0)" data-delay="0" class="cam-timer-chip px-3 py-1.5 rounded-full text-xs font-bold bg-amber-400 text-black shadow transition">Tắt</button>
+              <button type="button" onclick="setCameraTimerDelay(3)" data-delay="3" class="cam-timer-chip px-3 py-1.5 rounded-full text-xs font-bold text-gray-200 bg-white/10 hover:bg-white/20 transition">3s</button>
+              <button type="button" onclick="setCameraTimerDelay(5)" data-delay="5" class="cam-timer-chip px-3 py-1.5 rounded-full text-xs font-bold text-gray-200 bg-white/10 hover:bg-white/20 transition">5s</button>
+              <button type="button" onclick="setCameraTimerDelay(10)" data-delay="10" class="cam-timer-chip px-3 py-1.5 rounded-full text-xs font-bold text-gray-200 bg-white/10 hover:bg-white/20 transition">10s</button>
+            </div>
+          </div>
+
+          <div id="webcam-duration-options" class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/5 border border-white/10">
+            <span class="text-xs font-bold text-gray-200 flex items-center gap-1.5">
+              <i data-lucide="clock" class="w-4 h-4 text-rose-400"></i>
+              <span>Tự dừng khi quay video</span>
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="setRecordAutoStopDuration(5)" data-duration="5" class="cam-duration-chip px-3 py-1.5 rounded-full text-xs font-bold text-gray-200 bg-white/10 hover:bg-white/20 transition">5s</button>
+              <button type="button" onclick="setRecordAutoStopDuration(10)" data-duration="10" class="cam-duration-chip px-3 py-1.5 rounded-full text-xs font-bold text-gray-200 bg-white/10 hover:bg-white/20 transition">10s</button>
+              <button type="button" onclick="setRecordAutoStopDuration(15)" data-duration="15" class="cam-duration-chip px-3 py-1.5 rounded-full text-xs font-bold text-gray-200 bg-white/10 hover:bg-white/20 transition">15s</button>
+              <button type="button" onclick="setRecordAutoStopDuration(30)" data-duration="30" class="cam-duration-chip px-3 py-1.5 rounded-full text-xs font-bold bg-rose-500 text-white shadow transition">30s</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Main JavaScript Logic -->
   <script src="/js/app.js"></script>

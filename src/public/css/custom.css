@@ -556,6 +556,14 @@ body {
   animation: countdownPopIn 0.85s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Prominent Flash Active Style */
 #btn-webcam-flash.flash-on {
   background: linear-gradient(145deg, #FDE047 0%, #F59E0B 100%) !important;
