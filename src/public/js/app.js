@@ -2001,52 +2001,70 @@ function needsFaceTracking() {
   return activeFaceFilter !== 'none' || getWarpFilterMeta(activeWarpFilter).needsFace === true;
 }
 
-function renderTikTokFilterTiles(items, activeId, kind, clickHandlerName, activeRingClass) {
-  return items.map(f => {
+const FILTER_TILE_BASE_CLASS = 'webcam-filter-tile flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition active:scale-95 select-none';
+const FILTER_TILE_INACTIVE_CLASS = 'border-white/10 bg-white/5 hover:bg-white/15 text-gray-200';
+const FILTER_TILE_ICON_BASE_CLASS = 'webcam-filter-tile-icon w-10 h-10 rounded-full flex items-center justify-center text-xl pointer-events-none';
+
+function renderTikTokFilterRow(rowEl, items, activeId, kind, clickHandlerName, activeRingClass) {
+  if (!rowEl) return;
+  const existingBtns = rowEl.querySelectorAll('.webcam-filter-tile');
+  const needsRebuild =
+    existingBtns.length !== items.length ||
+    items.some((f, idx) => existingBtns[idx]?.dataset?.filterId !== f.id || existingBtns[idx]?.dataset?.filterKind !== kind);
+
+  if (needsRebuild) {
+    rowEl.innerHTML = items.map(f => {
+      const active = f.id === activeId;
+      return `
+        <button type="button" draggable="false" data-filter-kind="${kind}" data-filter-id="${f.id}" data-filter-label="${f.icon} ${f.label}" oncontextmenu="return false;" style="-webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: pan-y;" onclick="if(Date.now() < suppressFilterTileClickUntil) return; ${clickHandlerName}('${f.id}')" class="${FILTER_TILE_BASE_CLASS} ${active ? activeRingClass : FILTER_TILE_INACTIVE_CLASS}">
+          <span class="${FILTER_TILE_ICON_BASE_CLASS} ${active ? 'bg-black/15' : 'bg-white/10'}">${f.icon}</span>
+          <span class="text-[10px] font-bold leading-tight text-center line-clamp-1 w-full pointer-events-none">${f.label}</span>
+        </button>
+      `;
+    }).join('');
+    return;
+  }
+
+  // Update active styling in-place so the pressed button stays in DOM and mobile touchend always fires
+  existingBtns.forEach((btn, idx) => {
+    const f = items[idx];
     const active = f.id === activeId;
-    return `
-      <button type="button" data-filter-kind="${kind}" data-filter-id="${f.id}" data-filter-label="${f.icon} ${f.label}" oncontextmenu="return false;" style="-webkit-touch-callout: none; -webkit-user-select: none; user-select: none;" onclick="if(Date.now() < suppressFilterTileClickUntil) return; ${clickHandlerName}('${f.id}')" class="webcam-filter-tile flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition active:scale-95 select-none ${active ? activeRingClass : 'border-white/10 bg-white/5 hover:bg-white/15 text-gray-200'}">
-        <span class="w-10 h-10 rounded-full flex items-center justify-center text-xl pointer-events-none ${active ? 'bg-black/15' : 'bg-white/10'}">${f.icon}</span>
-        <span class="text-[10px] font-bold leading-tight text-center line-clamp-1 w-full pointer-events-none">${f.label}</span>
-      </button>
-    `;
-  }).join('');
+    btn.className = `${FILTER_TILE_BASE_CLASS} ${active ? activeRingClass : FILTER_TILE_INACTIVE_CLASS}`;
+    const iconEl = btn.querySelector('.webcam-filter-tile-icon');
+    if (iconEl) {
+      iconEl.className = `${FILTER_TILE_ICON_BASE_CLASS} ${active ? 'bg-black/15' : 'bg-white/10'}`;
+    }
+  });
 }
 
 let suppressFilterTileClickUntil = 0;
 let isFilterHoldPeeking = false;
 
 function renderCameraFilterCarousel() {
-  const arRow = document.getElementById('webcam-ar-filter-row');
-  const warpRow = document.getElementById('webcam-warp-filter-row');
-  const colorRow = document.getElementById('webcam-color-filter-row');
-  if (arRow) {
-    arRow.innerHTML = renderTikTokFilterTiles(
-      CAMERA_AR_FILTERS,
-      activeFaceFilter,
-      'ar',
-      'selectCameraArFilter',
-      'border-amber-400 bg-amber-400/20 text-amber-200 ring-2 ring-amber-400/40'
-    );
-  }
-  if (warpRow) {
-    warpRow.innerHTML = renderTikTokFilterTiles(
-      CAMERA_WARP_FILTERS,
-      activeWarpFilter,
-      'warp',
-      'selectCameraWarpFilter',
-      'border-cyan-400 bg-cyan-400/20 text-cyan-200 ring-2 ring-cyan-400/40'
-    );
-  }
-  if (colorRow) {
-    colorRow.innerHTML = renderTikTokFilterTiles(
-      CAMERA_COLOR_FILTERS,
-      activeColorFilter,
-      'color',
-      'selectCameraColorFilter',
-      'border-rose-400 bg-rose-500/25 text-rose-200 ring-2 ring-rose-400/40'
-    );
-  }
+  renderTikTokFilterRow(
+    document.getElementById('webcam-ar-filter-row'),
+    CAMERA_AR_FILTERS,
+    activeFaceFilter,
+    'ar',
+    'selectCameraArFilter',
+    'border-amber-400 bg-amber-400/20 text-amber-200 ring-2 ring-amber-400/40'
+  );
+  renderTikTokFilterRow(
+    document.getElementById('webcam-warp-filter-row'),
+    CAMERA_WARP_FILTERS,
+    activeWarpFilter,
+    'warp',
+    'selectCameraWarpFilter',
+    'border-cyan-400 bg-cyan-400/20 text-cyan-200 ring-2 ring-cyan-400/40'
+  );
+  renderTikTokFilterRow(
+    document.getElementById('webcam-color-filter-row'),
+    CAMERA_COLOR_FILTERS,
+    activeColorFilter,
+    'color',
+    'selectCameraColorFilter',
+    'border-rose-400 bg-rose-500/25 text-rose-200 ring-2 ring-rose-400/40'
+  );
 }
 
 function switchEffectsSheetTab(tabId) {
@@ -2198,6 +2216,16 @@ function initCameraEffectsSheetGestures() {
     let holdStartX = 0;
     let holdStartY = 0;
     let lastTouchTime = 0;
+    let activeHoldMode = null; // 'touch' | 'mouse' | null
+    let activeTouchId = null;
+    let activeTileBtn = null;
+
+    const detachActiveTileListeners = () => {
+      if (!activeTileBtn) return;
+      activeTileBtn.removeEventListener('touchend', onTouchRelease);
+      activeTileBtn.removeEventListener('touchcancel', onTouchRelease);
+      activeTileBtn = null;
+    };
 
     const enterHoldPeek = (tileBtn) => {
       const sheet = document.getElementById('webcam-effects-sheet');
@@ -2213,9 +2241,10 @@ function initCameraEffectsSheetGestures() {
       else if (kind === 'color') selectCameraColorFilter(id);
 
       isFilterHoldPeeking = true;
-      suppressFilterTileClickUntil = Date.now() + 900;
+      suppressFilterTileClickUntil = Date.now() + 1200;
       if (sheet) {
-        sheet.classList.add('translate-y-full', 'opacity-0', 'pointer-events-none');
+        // Không thêm pointer-events-none trong lúc đang giữ để tránh WebKit/Android tự hủy touch event
+        sheet.classList.add('translate-y-full', 'opacity-0');
         sheet.classList.remove('translate-y-0');
       }
       if (backdrop) backdrop.classList.add('opacity-0', 'pointer-events-none');
@@ -2229,9 +2258,13 @@ function initCameraEffectsSheetGestures() {
         clearTimeout(holdTimer);
         holdTimer = null;
       }
+      detachActiveTileListeners();
+      activeHoldMode = null;
+      activeTouchId = null;
+
       if (!isFilterHoldPeeking) return;
       isFilterHoldPeeking = false;
-      suppressFilterTileClickUntil = Date.now() + 350;
+      suppressFilterTileClickUntil = Date.now() + 450;
 
       const sheet = document.getElementById('webcam-effects-sheet');
       const backdrop = document.getElementById('webcam-effects-backdrop');
@@ -2246,42 +2279,98 @@ function initCameraEffectsSheetGestures() {
       }
     };
 
-    const startHoldCheck = (target, x, y) => {
-      const tileBtn = target.closest('.webcam-filter-tile');
+    const onTouchRelease = (e) => {
+      if (activeHoldMode !== 'touch') {
+        if (isFilterHoldPeeking) exitHoldPeek();
+        return;
+      }
+      if (e && e.touches && activeTouchId !== null) {
+        const stillDown = Array.from(e.touches).some(t => t.identifier === activeTouchId);
+        if (stillDown && e.type !== 'touchcancel') return;
+      }
+      exitHoldPeek();
+    };
+
+    const startHoldCheck = (tileBtn, mode, touchId, x, y) => {
       if (!tileBtn || !isFilterDrawerOpen) return;
       if (holdTimer) clearTimeout(holdTimer);
+      detachActiveTileListeners();
+
+      activeHoldMode = mode;
+      activeTouchId = touchId;
+      activeTileBtn = tileBtn;
       holdStartX = x;
       holdStartY = y;
+
+      if (mode === 'touch') {
+        tileBtn.addEventListener('touchend', onTouchRelease, { passive: true });
+        tileBtn.addEventListener('touchcancel', onTouchRelease, { passive: true });
+      }
+
       holdTimer = setTimeout(() => {
         holdTimer = null;
-        if (isFilterDrawerOpen) enterHoldPeek(tileBtn);
+        if (isFilterDrawerOpen && activeHoldMode === mode && activeTileBtn === tileBtn) {
+          enterHoldPeek(tileBtn);
+        }
       }, 220);
     };
 
-    panel.addEventListener('touchstart', (e) => {
-      if (e.touches.length !== 1) return;
-      lastTouchTime = Date.now();
-      startHoldCheck(e.target, e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
-
-    panel.addEventListener('touchmove', (e) => {
-      if (!holdTimer || e.touches.length !== 1) return;
-      const dist = Math.hypot(e.touches[0].clientX - holdStartX, e.touches[0].clientY - holdStartY);
-      if (dist > 10) {
-        clearTimeout(holdTimer);
-        holdTimer = null;
+    panel.addEventListener('contextmenu', (e) => {
+      if (e.target?.closest('.webcam-filter-tile') || isFilterHoldPeeking) {
+        e.preventDefault();
       }
-    }, { passive: true });
-
-    panel.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || Date.now() - lastTouchTime < 700) return;
-      startHoldCheck(e.target, e.clientX, e.clientY);
     });
 
-    window.addEventListener('touchend', exitHoldPeek, { passive: true });
-    window.addEventListener('touchcancel', exitHoldPeek, { passive: true });
-    window.addEventListener('mouseup', exitHoldPeek);
+    panel.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) {
+        if (!isFilterHoldPeeking && holdTimer) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+        return;
+      }
+      const tileBtn = e.target.closest('.webcam-filter-tile');
+      if (!tileBtn) return;
+      lastTouchTime = Date.now();
+      const t = e.touches[0];
+      startHoldCheck(tileBtn, 'touch', t.identifier, t.clientX, t.clientY);
+    }, { passive: true });
+
+    const onTouchMoveCheck = (e) => {
+      if (activeHoldMode !== 'touch' || !holdTimer) return;
+      const t = Array.from(e.touches).find(item => item.identifier === activeTouchId) || e.touches[0];
+      if (!t) return;
+      const dist = Math.hypot(t.clientX - holdStartX, t.clientY - holdStartY);
+      if (dist > 18) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+        detachActiveTileListeners();
+        activeHoldMode = null;
+        activeTouchId = null;
+      }
+    };
+
+    panel.addEventListener('touchmove', onTouchMoveCheck, { passive: true });
+    window.addEventListener('touchmove', onTouchMoveCheck, { passive: true });
+
+    panel.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || Date.now() - lastTouchTime < 800) return;
+      const tileBtn = e.target.closest('.webcam-filter-tile');
+      if (!tileBtn) return;
+      startHoldCheck(tileBtn, 'mouse', null, e.clientX, e.clientY);
+    });
+
+    document.addEventListener('touchend', onTouchRelease, { passive: true, capture: true });
+    document.addEventListener('touchcancel', onTouchRelease, { passive: true, capture: true });
+    window.addEventListener('touchend', onTouchRelease, { passive: true, capture: true });
+    window.addEventListener('touchcancel', onTouchRelease, { passive: true, capture: true });
+    window.addEventListener('mouseup', () => {
+      if (activeHoldMode === 'mouse' || isFilterHoldPeeking) exitHoldPeek();
+    });
     window.addEventListener('blur', exitHoldPeek);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) exitHoldPeek();
+    });
   }
 }
 

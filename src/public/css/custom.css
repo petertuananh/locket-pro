@@ -898,3 +898,13 @@ html.light .fixed.inset-0.z-50 {
 }
 
 
+
+/* Prevent iOS Safari / Android Chrome long-press callout & text selection on filter tiles */
+.webcam-filter-tile,
+.webcam-filter-tile * {
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+}
