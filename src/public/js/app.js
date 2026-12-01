@@ -2001,17 +2001,20 @@ function needsFaceTracking() {
   return activeFaceFilter !== 'none' || getWarpFilterMeta(activeWarpFilter).needsFace === true;
 }
 
-function renderTikTokFilterTiles(items, activeId, clickHandlerName, activeRingClass) {
+function renderTikTokFilterTiles(items, activeId, kind, clickHandlerName, activeRingClass) {
   return items.map(f => {
     const active = f.id === activeId;
     return `
-      <button type="button" onclick="${clickHandlerName}('${f.id}')" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition active:scale-95 ${active ? activeRingClass : 'border-white/10 bg-white/5 hover:bg-white/15 text-gray-200'}">
-        <span class="w-10 h-10 rounded-full flex items-center justify-center text-xl ${active ? 'bg-black/15' : 'bg-white/10'}">${f.icon}</span>
-        <span class="text-[10px] font-bold leading-tight text-center line-clamp-1 w-full">${f.label}</span>
+      <button type="button" data-filter-kind="${kind}" data-filter-id="${f.id}" data-filter-label="${f.icon} ${f.label}" oncontextmenu="return false;" style="-webkit-touch-callout: none; -webkit-user-select: none; user-select: none;" onclick="if(Date.now() < suppressFilterTileClickUntil) return; ${clickHandlerName}('${f.id}')" class="webcam-filter-tile flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition active:scale-95 select-none ${active ? activeRingClass : 'border-white/10 bg-white/5 hover:bg-white/15 text-gray-200'}">
+        <span class="w-10 h-10 rounded-full flex items-center justify-center text-xl pointer-events-none ${active ? 'bg-black/15' : 'bg-white/10'}">${f.icon}</span>
+        <span class="text-[10px] font-bold leading-tight text-center line-clamp-1 w-full pointer-events-none">${f.label}</span>
       </button>
     `;
   }).join('');
 }
+
+let suppressFilterTileClickUntil = 0;
+let isFilterHoldPeeking = false;
 
 function renderCameraFilterCarousel() {
   const arRow = document.getElementById('webcam-ar-filter-row');
@@ -2021,6 +2024,7 @@ function renderCameraFilterCarousel() {
     arRow.innerHTML = renderTikTokFilterTiles(
       CAMERA_AR_FILTERS,
       activeFaceFilter,
+      'ar',
       'selectCameraArFilter',
       'border-amber-400 bg-amber-400/20 text-amber-200 ring-2 ring-amber-400/40'
     );
@@ -2029,6 +2033,7 @@ function renderCameraFilterCarousel() {
     warpRow.innerHTML = renderTikTokFilterTiles(
       CAMERA_WARP_FILTERS,
       activeWarpFilter,
+      'warp',
       'selectCameraWarpFilter',
       'border-cyan-400 bg-cyan-400/20 text-cyan-200 ring-2 ring-cyan-400/40'
     );
@@ -2037,6 +2042,7 @@ function renderCameraFilterCarousel() {
     colorRow.innerHTML = renderTikTokFilterTiles(
       CAMERA_COLOR_FILTERS,
       activeColorFilter,
+      'color',
       'selectCameraColorFilter',
       'border-rose-400 bg-rose-500/25 text-rose-200 ring-2 ring-rose-400/40'
     );
@@ -2078,9 +2084,14 @@ function openCameraEffectsSheet(tab = null) {
   }
   switchEffectsSheetTab(targetTab);
   isFilterDrawerOpen = true;
-  if (backdrop) backdrop.classList.remove('hidden');
+  isFilterHoldPeeking = false;
+  const peekBadge = document.getElementById('webcam-filter-peek-badge');
+  if (peekBadge) peekBadge.classList.add('hidden');
+  if (backdrop) {
+    backdrop.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+  }
   if (panel) panel.style.transform = '';
-  sheet.classList.remove('translate-y-full', 'pointer-events-none');
+  sheet.classList.remove('translate-y-full', 'opacity-0', 'pointer-events-none');
   sheet.classList.add('translate-y-0');
   syncCameraFilterUI();
   try { navigator.vibrate?.(10); } catch (_) {}
@@ -2090,13 +2101,19 @@ function closeCameraEffectsSheet() {
   const sheet = document.getElementById('webcam-effects-sheet');
   const backdrop = document.getElementById('webcam-effects-backdrop');
   const panel = document.getElementById('webcam-effects-panel');
+  const peekBadge = document.getElementById('webcam-filter-peek-badge');
   isFilterDrawerOpen = false;
+  isFilterHoldPeeking = false;
+  if (peekBadge) peekBadge.classList.add('hidden');
   if (panel) panel.style.transform = '';
   if (sheet) {
     sheet.classList.add('translate-y-full', 'pointer-events-none');
-    sheet.classList.remove('translate-y-0');
+    sheet.classList.remove('translate-y-0', 'opacity-0');
   }
-  if (backdrop) backdrop.classList.add('hidden');
+  if (backdrop) {
+    backdrop.classList.add('hidden');
+    backdrop.classList.remove('opacity-0', 'pointer-events-none');
+  }
   syncCameraFilterUI();
 }
 
@@ -2173,6 +2190,98 @@ function initCameraEffectsSheetGestures() {
         openCameraEffectsSheet();
       }
     }, { passive: true });
+  }
+
+  // Bấm giữ vào ô filter/hiệu ứng -> Tạm ẩn bảng xuống để xem thử toàn màn hình cho tới khi thả tay
+  if (panel) {
+    let holdTimer = null;
+    let holdStartX = 0;
+    let holdStartY = 0;
+    let lastTouchTime = 0;
+
+    const enterHoldPeek = (tileBtn) => {
+      const sheet = document.getElementById('webcam-effects-sheet');
+      const backdrop = document.getElementById('webcam-effects-backdrop');
+      const peekBadge = document.getElementById('webcam-filter-peek-badge');
+      const peekLabel = document.getElementById('webcam-filter-peek-label');
+      const kind = tileBtn.dataset.filterKind;
+      const id = tileBtn.dataset.filterId;
+      const label = tileBtn.dataset.filterLabel || id;
+
+      if (kind === 'ar') selectCameraArFilter(id);
+      else if (kind === 'warp') selectCameraWarpFilter(id);
+      else if (kind === 'color') selectCameraColorFilter(id);
+
+      isFilterHoldPeeking = true;
+      suppressFilterTileClickUntil = Date.now() + 900;
+      if (sheet) {
+        sheet.classList.add('translate-y-full', 'opacity-0', 'pointer-events-none');
+        sheet.classList.remove('translate-y-0');
+      }
+      if (backdrop) backdrop.classList.add('opacity-0', 'pointer-events-none');
+      if (peekLabel) peekLabel.textContent = `Đang xem thử: ${label} • Thả tay để quay lại`;
+      if (peekBadge) peekBadge.classList.remove('hidden');
+      try { navigator.vibrate?.(15); } catch (_) {}
+    };
+
+    const exitHoldPeek = () => {
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+      if (!isFilterHoldPeeking) return;
+      isFilterHoldPeeking = false;
+      suppressFilterTileClickUntil = Date.now() + 350;
+
+      const sheet = document.getElementById('webcam-effects-sheet');
+      const backdrop = document.getElementById('webcam-effects-backdrop');
+      const peekBadge = document.getElementById('webcam-filter-peek-badge');
+      if (peekBadge) peekBadge.classList.add('hidden');
+      if (isFilterDrawerOpen) {
+        if (backdrop) backdrop.classList.remove('opacity-0', 'pointer-events-none');
+        if (sheet) {
+          sheet.classList.remove('translate-y-full', 'opacity-0', 'pointer-events-none');
+          sheet.classList.add('translate-y-0');
+        }
+      }
+    };
+
+    const startHoldCheck = (target, x, y) => {
+      const tileBtn = target.closest('.webcam-filter-tile');
+      if (!tileBtn || !isFilterDrawerOpen) return;
+      if (holdTimer) clearTimeout(holdTimer);
+      holdStartX = x;
+      holdStartY = y;
+      holdTimer = setTimeout(() => {
+        holdTimer = null;
+        if (isFilterDrawerOpen) enterHoldPeek(tileBtn);
+      }, 220);
+    };
+
+    panel.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      lastTouchTime = Date.now();
+      startHoldCheck(e.target, e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
+    panel.addEventListener('touchmove', (e) => {
+      if (!holdTimer || e.touches.length !== 1) return;
+      const dist = Math.hypot(e.touches[0].clientX - holdStartX, e.touches[0].clientY - holdStartY);
+      if (dist > 10) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+    }, { passive: true });
+
+    panel.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || Date.now() - lastTouchTime < 700) return;
+      startHoldCheck(e.target, e.clientX, e.clientY);
+    });
+
+    window.addEventListener('touchend', exitHoldPeek, { passive: true });
+    window.addEventListener('touchcancel', exitHoldPeek, { passive: true });
+    window.addEventListener('mouseup', exitHoldPeek);
+    window.addEventListener('blur', exitHoldPeek);
   }
 }
 

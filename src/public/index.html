@@ -1860,9 +1860,15 @@
     </button>
   </nav>
 
+  <!-- Floating Hold-to-Peek Indicator while user holds a filter tile -->
+  <div id="webcam-filter-peek-badge" class="hidden pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-full bg-black/75 backdrop-blur-xl border border-amber-400/50 text-xs font-bold text-amber-200 shadow-2xl flex items-center gap-2 whitespace-nowrap">
+    <i data-lucide="eye" class="w-4 h-4 text-amber-400"></i>
+    <span id="webcam-filter-peek-label">Đang xem thử • Thả tay để quay lại</span>
+  </div>
+
   <!-- TikTok-Style Swipe-Up Camera Effects & Timer Bottom Sheet -->
   <div id="webcam-effects-backdrop" onclick="closeCameraEffectsSheet()" class="hidden fixed inset-0 z-[84] bg-black/25 transition-opacity duration-200"></div>
-  <div id="webcam-effects-sheet" class="fixed inset-x-0 bottom-0 z-[85] translate-y-full pointer-events-none transition-transform duration-300 ease-out">
+  <div id="webcam-effects-sheet" class="fixed inset-x-0 bottom-0 z-[85] translate-y-full pointer-events-none transition-all duration-200 ease-out">
     <div id="webcam-effects-panel" class="pointer-events-auto max-w-xl mx-auto rounded-t-[28px] lg:rounded-3xl lg:mb-5 bg-black/75 backdrop-blur-2xl border border-white/20 shadow-[0_-18px_60px_rgba(0,0,0,0.85)] overflow-hidden" style="padding-bottom: max(14px, env(safe-area-inset-bottom));">
       <!-- Drag Handle & Sheet Header -->
       <div id="webcam-effects-drag-area" class="pt-2.5 pb-2 px-4 flex flex-col gap-2 border-b border-white/10 select-none" style="touch-action: none;">
