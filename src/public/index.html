@@ -398,6 +398,7 @@
 
               <!-- Live Camera Video (Phải luôn có muted để tránh vòng lặp vọng âm mic - loa) -->
               <video id="webcam-video" autoplay playsinline muted class="block w-full h-full object-cover transition-transform duration-150"></video>
+              <canvas id="webcam-ar-canvas" width="720" height="720" class="hidden pointer-events-none absolute inset-0 w-full h-full z-[8]"></canvas>
               <canvas id="webcam-canvas" class="hidden"></canvas>
 
               <!-- Rule-of-Thirds 3x3 Camera Grid Overlay -->
@@ -514,10 +515,35 @@
                 <i data-lucide="hand" class="w-3.5 h-3.5 text-amber-400"></i>
                 <span>Xòe → Nắm</span>
               </button>
+              <button type="button" onclick="toggleCameraFilterDrawer()" id="btn-cam-filter" class="px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-200 hover:text-white hover:bg-white/10 flex items-center gap-1.5 transition" title="Mở bộ lọc khuôn mặt AR & màu đẹp như TikTok / Messenger">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span id="webcam-filter-btn-label">Filter</span>
+              </button>
               <button type="button" onclick="resetWebcamTransform()" id="btn-cam-reset-transform" class="hidden px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-rose-300 hover:text-rose-200 hover:bg-rose-500/20 flex items-center gap-1 transition" title="Đưa về góc mặc định">
                 <i data-lucide="x" class="w-3 h-3"></i>
                 <span>Reset</span>
               </button>
+            </div>
+
+            <!-- TikTok / Messenger AR Face & Color Filters Drawer -->
+            <div id="webcam-filter-drawer" class="hidden w-full max-w-[min(94vw,460px)] space-y-1.5 px-1">
+              <div class="p-2 rounded-2xl liquid-segment space-y-2">
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1">
+                    <i data-lucide="smile" class="w-3 h-3"></i>
+                    <span>AR Nhận diện khuôn mặt</span>
+                  </span>
+                  <span id="webcam-face-status-pill" class="text-[10px] font-semibold text-gray-400">Sẵn sàng</span>
+                </div>
+                <div id="webcam-ar-filter-row" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+                <div class="flex items-center justify-between px-1 pt-0.5 border-t border-white/10">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-rose-300 flex items-center gap-1">
+                    <i data-lucide="wand-2" class="w-3 h-3"></i>
+                    <span>Màu & Làm đẹp</span>
+                  </span>
+                </div>
+                <div id="webcam-color-filter-row" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+              </div>
             </div>
 
             <!-- Timer & Auto-Stop Video Duration Strip -->
