@@ -522,6 +522,40 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
 }
 
+/* Camera Rule-of-Thirds 3x3 Grid Overlay */
+.camera-grid-line-v1,
+.camera-grid-line-v2 {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.45);
+}
+.camera-grid-line-v1 { left: 33.3333%; }
+.camera-grid-line-v2 { left: 66.6667%; }
+
+.camera-grid-line-h1,
+.camera-grid-line-h2 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.45);
+}
+.camera-grid-line-h1 { top: 33.3333%; }
+.camera-grid-line-h2 { top: 66.6667%; }
+
+@keyframes countdownPopIn {
+  0% { transform: scale(1.45); opacity: 0.25; }
+  45% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.96); opacity: 0.95; }
+}
+.animate-countdown-pop {
+  animation: countdownPopIn 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* Prominent Flash Active Style */
 #btn-webcam-flash.flash-on {
   background: linear-gradient(145deg, #FDE047 0%, #F59E0B 100%) !important;

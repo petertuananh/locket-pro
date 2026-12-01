@@ -12,7 +12,10 @@ const LOCKET_STORAGE_KEYS = {
   webcamMode: 'locket_webcam_mode',
   friendsSubtab: 'locket_friends_subtab',
   presetCategory: 'locket_preset_category',
-  activeChatPeer: 'locket_active_chat_peer'
+  activeChatPeer: 'locket_active_chat_peer',
+  camGrid: 'locket_cam_grid',
+  camTimer: 'locket_cam_timer',
+  camRecordDuration: 'locket_cam_record_duration'
 };
 const VALID_TABS = ['post', 'feed', 'friends', 'chat', 'profile'];
 
@@ -81,6 +84,12 @@ let camFlipV = false;
 let camRotate = 0; // 0, 90, 180, 270
 let camZoom = 1;   // 1, 1.5, 2
 let camFlashEnabled = false;
+let camGridEnabled = getSavedState(LOCKET_STORAGE_KEYS.camGrid, 'false', ['true', 'false']) === 'true';
+let camTimerSeconds = parseInt(getSavedState(LOCKET_STORAGE_KEYS.camTimer, '0', ['0', '3', '5', '10']), 10) || 0;
+let camRecordDuration = parseInt(getSavedState(LOCKET_STORAGE_KEYS.camRecordDuration, '30', ['5', '10', '15', '30']), 10) || 30;
+let isTimerDrawerOpen = camTimerSeconds > 0;
+let countdownInterval = null;
+let isCountdownActive = false;
 let isCameraTrueFullscreen = false;
 let isQuickTakeHolding = false;
 let recordingCanvasAnimId = null;
@@ -1852,6 +1861,161 @@ function handleFileSelected(files) {
   }
 }
 
+function syncCameraGridAndTimerUI() {
+  const gridOverlay = document.getElementById('webcam-grid-overlay');
+  const gridBtn = document.getElementById('btn-cam-grid');
+  if (gridOverlay) gridOverlay.classList.toggle('hidden', !camGridEnabled);
+  if (gridBtn) gridBtn.classList.toggle('liquid-transform-active', camGridEnabled);
+
+  const timerBtn = document.getElementById('btn-cam-timer');
+  const timerLabel = document.getElementById('webcam-timer-label');
+  const timerOptions = document.getElementById('webcam-timer-options');
+  const durationOptions = document.getElementById('webcam-duration-options');
+
+  if (timerBtn) timerBtn.classList.toggle('liquid-transform-active', camTimerSeconds > 0 || isTimerDrawerOpen);
+  if (timerLabel) timerLabel.textContent = camTimerSeconds > 0 ? `Hẹn giờ ${camTimerSeconds}s` : 'Hẹn giờ';
+
+  const isPreviewOpen =
+    !document.getElementById('webcam-photo-preview-overlay')?.classList.contains('hidden') ||
+    !document.getElementById('webcam-recorded-preview-overlay')?.classList.contains('hidden');
+
+  if (timerOptions) {
+    timerOptions.classList.toggle('hidden', isPreviewOpen || !(isTimerDrawerOpen || camTimerSeconds > 0));
+  }
+  if (durationOptions) {
+    durationOptions.classList.toggle('hidden', isPreviewOpen || webcamMode !== 'video');
+  }
+
+  document.querySelectorAll('.cam-timer-chip').forEach(chip => {
+    const val = parseInt(chip.dataset.delay, 10);
+    const active = val === camTimerSeconds;
+    chip.className = active
+      ? 'cam-timer-chip px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black shadow transition'
+      : 'cam-timer-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition';
+  });
+
+  document.querySelectorAll('.cam-duration-chip').forEach(chip => {
+    const val = parseInt(chip.dataset.duration, 10);
+    const active = val === camRecordDuration;
+    chip.className = active
+      ? 'cam-duration-chip px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow transition'
+      : 'cam-duration-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-gray-200 hover:text-white transition';
+  });
+}
+
+function toggleCameraGrid() {
+  camGridEnabled = !camGridEnabled;
+  saveState(LOCKET_STORAGE_KEYS.camGrid, camGridEnabled ? 'true' : 'false');
+  syncCameraGridAndTimerUI();
+  try { navigator.vibrate?.(10); } catch (_) {}
+  showToast(camGridEnabled ? 'Đã bật lưới căn bố cục 3x3' : 'Đã tắt lưới 3x3', 'info');
+}
+
+function toggleCameraTimerPanel() {
+  isTimerDrawerOpen = !isTimerDrawerOpen;
+  syncCameraGridAndTimerUI();
+  try { navigator.vibrate?.(10); } catch (_) {}
+}
+
+function setCameraTimerDelay(seconds) {
+  const valid = [0, 3, 5, 10];
+  const parsed = valid.includes(Number(seconds)) ? Number(seconds) : 0;
+  camTimerSeconds = parsed;
+  isTimerDrawerOpen = parsed > 0;
+  saveState(LOCKET_STORAGE_KEYS.camTimer, String(parsed));
+  applyWebcamModeVisual(webcamMode, true);
+  try { navigator.vibrate?.(10); } catch (_) {}
+  showToast(parsed > 0 ? `Đã đặt hẹn giờ đếm ngược ${parsed} giây` : 'Đã tắt hẹn giờ đếm ngược', 'info');
+}
+
+function setRecordAutoStopDuration(seconds) {
+  const valid = [5, 10, 15, 30];
+  const parsed = valid.includes(Number(seconds)) ? Number(seconds) : 30;
+  camRecordDuration = parsed;
+  saveState(LOCKET_STORAGE_KEYS.camRecordDuration, String(parsed));
+  applyWebcamModeVisual(webcamMode, true);
+  try { navigator.vibrate?.(10); } catch (_) {}
+  showToast(`Đã đặt tự dừng quay sau ${parsed} giây`, 'info');
+}
+
+function cancelCameraCountdown() {
+  if (countdownInterval) {
+    clearInterval(countdownInterval);
+    countdownInterval = null;
+  }
+  isCountdownActive = false;
+  const overlay = document.getElementById('webcam-countdown-overlay');
+  if (overlay) overlay.classList.add('hidden');
+}
+
+function startCameraCountdown(targetAction = 'photo') {
+  if (!webcamStream) {
+    showToast('Camera chưa sẵn sàng!', 'error');
+    return;
+  }
+  if (isCountdownActive) {
+    cancelCameraCountdown();
+    return;
+  }
+
+  let remaining = camTimerSeconds;
+  if (remaining <= 0) {
+    if (targetAction === 'video') startWebcamRecording();
+    else captureWebcamSnapshot();
+    return;
+  }
+
+  const overlay = document.getElementById('webcam-countdown-overlay');
+  const numEl = document.getElementById('webcam-countdown-number');
+  const labelEl = document.getElementById('webcam-countdown-label');
+
+  isCountdownActive = true;
+  const renderStep = () => {
+    if (numEl) {
+      numEl.textContent = String(remaining);
+      numEl.classList.remove('animate-countdown-pop');
+      void numEl.offsetWidth;
+      numEl.classList.add('animate-countdown-pop');
+    }
+    if (labelEl) {
+      labelEl.textContent = targetAction === 'video'
+        ? `Chuẩn bị quay ${camRecordDuration}s...`
+        : 'Giữ nguyên tư thế để chụp...';
+    }
+    try { navigator.vibrate?.(12); } catch (_) {}
+  };
+
+  if (overlay) overlay.classList.remove('hidden');
+  renderStep();
+
+  countdownInterval = setInterval(() => {
+    remaining--;
+    if (remaining <= 0) {
+      cancelCameraCountdown();
+      if (targetAction === 'video') {
+        startWebcamRecording();
+      } else {
+        captureWebcamSnapshot();
+      }
+      return;
+    }
+    renderStep();
+  }, 1000);
+}
+
+function triggerPhotoShutterAction() {
+  if (isCountdownActive) {
+    cancelCameraCountdown();
+    showToast('Đã hủy hẹn giờ chụp', 'info');
+    return;
+  }
+  if (camTimerSeconds > 0) {
+    startCameraCountdown('photo');
+  } else {
+    captureWebcamSnapshot();
+  }
+}
+
 function applyWebcamModeVisual(mode, immediate = false) {
   const btnPhoto = document.getElementById('webcam-mode-photo');
   const btnVideo = document.getElementById('webcam-mode-video');
@@ -1873,7 +2037,11 @@ function applyWebcamModeVisual(mode, immediate = false) {
     if (miniVideoBtn) miniVideoBtn.classList.remove('hidden');
     if (recordBtn) recordBtn.classList.add('hidden');
     if (miniPhotoBtn) miniPhotoBtn.classList.add('hidden');
-    if (hint) hint.textContent = 'Chạm nút tròn trắng để chụp • Giữ lâu để quay video ngay • Kéo 2 ngón để zoom';
+    if (hint) {
+      hint.textContent = camTimerSeconds > 0
+        ? `Hẹn giờ ${camTimerSeconds}s đang bật: chạm nút trắng để đếm ngược chụp • Giữ lâu để quay nhanh`
+        : 'Chạm nút tròn trắng để chụp • Giữ lâu để quay video ngay • Kéo 2 ngón để zoom';
+    }
   } else {
     if (btnVideo) {
       btnVideo.className = "px-4 py-1.5 rounded-full text-xs font-bold liquid-text-active flex items-center gap-1.5 transition";
@@ -1895,14 +2063,20 @@ function applyWebcamModeVisual(mode, immediate = false) {
       if (miniVideoBtn) miniVideoBtn.classList.add('hidden');
       if (recordBtn) recordBtn.classList.remove('hidden');
       if (miniPhotoBtn) miniPhotoBtn.classList.remove('hidden');
-      if (hint) hint.textContent = 'Nhấn nút đỏ để quay clip (tối đa 30s) hoặc chạm nút trắng nhỏ để về Chụp ảnh';
+      if (hint) {
+        hint.textContent = camTimerSeconds > 0
+          ? `Nhấn nút đỏ để đếm ngược ${camTimerSeconds}s rồi quay (tự dừng sau ${camRecordDuration}s)`
+          : `Nhấn nút đỏ để quay clip (tự dừng sau ${camRecordDuration}s) hoặc chạm nút trắng nhỏ để về Chụp ảnh`;
+      }
     }
   }
+  syncCameraGridAndTimerUI();
 }
 
 function setWebcamMode(mode, options = {}) {
   const { persist = true, immediateIndicator = false, keepRecording = false, skipIcons = false } = options;
   if (webcamMode === mode && persist && !keepRecording) return;
+  if (!keepRecording) cancelCameraCountdown();
   webcamMode = mode;
   if (persist) saveState(LOCKET_STORAGE_KEYS.webcamMode, mode);
 
@@ -2529,6 +2703,7 @@ function retakeWebcamPhoto() {
   if (quickCap) quickCap.value = '';
   if (liveControls) liveControls.classList.remove('hidden');
   if (transformBar) transformBar.classList.remove('hidden');
+  syncCameraGridAndTimerUI();
 }
 
 async function flipWebcam() {
@@ -2539,6 +2714,7 @@ async function flipWebcam() {
 
 function stopWebcam() {
   disableScreenFlash();
+  cancelCameraCountdown();
   if (hwZoomTimer) {
     clearTimeout(hwZoomTimer);
     hwZoomTimer = null;
@@ -2641,6 +2817,7 @@ function captureWebcamSnapshot() {
   if (photoOverlay) photoOverlay.classList.remove('hidden');
   if (liveControls) liveControls.classList.add('hidden');
   if (transformBar) transformBar.classList.add('hidden');
+  syncCameraGridAndTimerUI();
 
   // Hiển thị lên Live Preview Phone Mockup
   const liveImg = document.getElementById('live-preview-img');
@@ -2732,7 +2909,7 @@ function initPhotoShutterHoldGesture() {
     activeTouchId = null;
     clearTimerOnly();
     if (shouldTapCapture && webcamMode === 'photo') {
-      captureWebcamSnapshot();
+      triggerPhotoShutterAction();
     }
   };
 
@@ -2780,15 +2957,26 @@ function initPhotoShutterHoldGesture() {
   snapBtn.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (webcamMode === 'photo') captureWebcamSnapshot();
+      if (webcamMode === 'photo') triggerPhotoShutterAction();
     }
   });
 }
 
 // Video Recording Methods
+function formatTimerSec(totalSec) {
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return `${min < 10 ? '0' + min : min}:${sec < 10 ? '0' + sec : sec}`;
+}
+
 function toggleWebcamRecording() {
   if (mediaRecorder && mediaRecorder.state === 'recording') {
     stopWebcamRecording(true);
+  } else if (isCountdownActive) {
+    cancelCameraCountdown();
+    showToast('Đã hủy hẹn giờ quay', 'info');
+  } else if (camTimerSeconds > 0) {
+    startCameraCountdown('video');
   } else {
     startWebcamRecording();
   }
@@ -2882,6 +3070,8 @@ function startWebcamRecording() {
 
   mediaRecorder.start(100);
   recordingSeconds = 0;
+  const targetDuration = isQuickTakeHolding ? MAX_RECORDING_SECONDS : Math.min(MAX_RECORDING_SECONDS, Math.max(5, camRecordDuration || 30));
+  const targetFormatted = formatTimerSec(targetDuration);
 
   // Update UI to recording state
   const statusBadge = document.getElementById('webcam-record-status');
@@ -2891,6 +3081,7 @@ function startWebcamRecording() {
   const recordIcon = document.getElementById('webcam-record-icon');
 
   if (statusBadge) statusBadge.classList.remove('hidden');
+  if (timerText) timerText.textContent = `00:00 / ${targetFormatted}`;
   if (progressBar) {
     progressBar.classList.remove('hidden');
     progressBar.style.width = '0%';
@@ -2903,18 +3094,16 @@ function startWebcamRecording() {
   if (recordingTimer) clearInterval(recordingTimer);
   recordingTimer = setInterval(() => {
     recordingSeconds++;
-    const min = Math.floor(recordingSeconds / 60);
-    const sec = recordingSeconds % 60;
-    const formatted = `${min < 10 ? '0' + min : min}:${sec < 10 ? '0' + sec : sec}`;
+    const formatted = formatTimerSec(recordingSeconds);
     
-    if (timerText) timerText.textContent = `${formatted} / 00:30`;
+    if (timerText) timerText.textContent = `${formatted} / ${targetFormatted}`;
     if (recordBtnText) recordBtnText.textContent = `Dừng quay (${formatted})`;
     if (progressBar) {
-      const pct = Math.min(100, (recordingSeconds / MAX_RECORDING_SECONDS) * 100);
+      const pct = Math.min(100, (recordingSeconds / targetDuration) * 100);
       progressBar.style.width = `${pct}%`;
     }
 
-    if (recordingSeconds >= MAX_RECORDING_SECONDS) {
+    if (recordingSeconds >= targetDuration) {
       stopWebcamRecording(true);
     }
   }, 1000);
@@ -2998,6 +3187,7 @@ function handleRecordingFinished() {
   if (liveControls) liveControls.classList.add('hidden');
   const transformBar = document.getElementById('webcam-transform-bar');
   if (transformBar) transformBar.classList.add('hidden');
+  syncCameraGridAndTimerUI();
 
   confirmWebcamRecording(false);
 }
@@ -3031,6 +3221,7 @@ function retakeWebcamRecording() {
   if (liveControls) liveControls.classList.remove('hidden');
   const transformBar = document.getElementById('webcam-transform-bar');
   if (transformBar) transformBar.classList.remove('hidden');
+  syncCameraGridAndTimerUI();
 
   // Mở lại microphone khi người dùng muốn quay lại
   if (webcamStream) {
