@@ -23,6 +23,7 @@ body {
   background-attachment: fixed;
   color: #F3F4F6;
   overflow-x: hidden;
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 

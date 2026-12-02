@@ -143,10 +143,10 @@
   <div id="screen-flash-backdrop" aria-hidden="true"></div>
 
   <!-- Top Notification Toast Container -->
-  <div id="toast-container" class="fixed top-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed right-5 z-[70] flex flex-col gap-2 pointer-events-none" style="top: max(20px, calc(env(safe-area-inset-top) + 10px));"></div>
 
   <!-- Header (iOS 26 Floating Liquid Glass Bar) -->
-  <header class="sticky top-0 z-[46] px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pointer-events-none">
+  <header class="sticky top-0 z-[46] px-3 sm:px-6 lg:px-8 pointer-events-none" style="padding-top: max(10px, calc(env(safe-area-inset-top) + 4px));">
     <div class="max-w-7xl mx-auto px-3 sm:px-4 h-16 rounded-[28px] liquid-glass-bar flex items-center justify-between gap-2 pointer-events-auto">
       
       <!-- Brand Logo -->
@@ -1860,7 +1860,7 @@
   </div>
 
   <!-- Mobile Floating Bottom Navigation Bar (iOS 26 Liquid Glass Capsule Dock) -->
-  <nav id="mobile-nav-dock" class="md:hidden fixed bottom-3 left-3 right-3 z-[46] liquid-glass-bar rounded-[30px] px-2 py-1.5 flex items-center justify-around">
+  <nav id="mobile-nav-dock" class="md:hidden fixed left-3 right-3 z-[46] liquid-glass-bar rounded-[30px] px-2 py-1.5 flex items-center justify-around" style="bottom: max(12px, env(safe-area-inset-bottom));">
     <button onclick="switchTab('post')" class="mobile-nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 rounded-[22px] text-[10px] font-bold liquid-mobile-text-active transition" data-tab="post">
       <i data-lucide="camera" class="w-5 h-5"></i>
       <span>Camera</span>
