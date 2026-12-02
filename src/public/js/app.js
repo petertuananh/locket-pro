@@ -3,29 +3,48 @@
 
 const THEME_STORAGE_KEY = 'locket_theme_mode';
 const REMEMBER_TAB_STORAGE_KEY = 'locket_remember_tab_state';
+const REMEMBER_CAMERA_STORAGE_KEY = 'locket_remember_camera_settings';
 const VALID_THEMES = ['dark', 'light', 'system'];
 
 const LOCKET_STORAGE_KEYS = {
   activeTab: 'locket_active_tab',
   feedFilter: 'locket_feed_filter',
   uploadMode: 'locket_upload_mode',
-  webcamMode: 'locket_webcam_mode',
   friendsSubtab: 'locket_friends_subtab',
   presetCategory: 'locket_preset_category',
-  activeChatPeer: 'locket_active_chat_peer',
-  camGrid: 'locket_cam_grid',
-  camTimer: 'locket_cam_timer',
-  camRecordDuration: 'locket_cam_record_duration',
-  camGesture: 'locket_cam_gesture',
-  camArFilter: 'locket_cam_ar_filter',
-  camColorFilter: 'locket_cam_color_filter',
-  camWarpFilter: 'locket_cam_warp_filter'
+  activeChatPeer: 'locket_active_chat_peer'
+};
+
+const CAMERA_STORAGE_KEYS = {
+  webcamMode: 'locket_webcam_mode',
+  facingMode: 'locket_cam_facing_mode',
+  flipH: 'locket_cam_flip_h',
+  flipV: 'locket_cam_flip_v',
+  rotate: 'locket_cam_rotate',
+  zoom: 'locket_cam_zoom',
+  flash: 'locket_cam_flash',
+  grid: 'locket_cam_grid',
+  timer: 'locket_cam_timer',
+  recordDuration: 'locket_cam_record_duration',
+  gesture: 'locket_cam_gesture',
+  arFilter: 'locket_cam_ar_filter',
+  colorFilter: 'locket_cam_color_filter',
+  warpFilter: 'locket_cam_warp_filter',
+  effectsTab: 'locket_cam_effects_tab'
 };
 const VALID_TABS = ['post', 'feed', 'friends', 'chat', 'profile'];
 
 function isRememberTabEnabled() {
   try {
     return localStorage.getItem(REMEMBER_TAB_STORAGE_KEY) !== 'false';
+  } catch (_) {
+    return true;
+  }
+}
+
+function isRememberCameraEnabled() {
+  try {
+    return localStorage.getItem(REMEMBER_CAMERA_STORAGE_KEY) !== 'false';
   } catch (_) {
     return true;
   }
@@ -49,6 +68,45 @@ function saveState(key, val) {
     if (val === null || val === undefined) localStorage.removeItem(key);
     else localStorage.setItem(key, String(val));
   } catch (_) {}
+}
+
+function getSavedCameraState(key, fallback, allowedValues = null) {
+  if (!isRememberCameraEnabled()) return fallback;
+  try {
+    const val = localStorage.getItem(key);
+    if (val === null || val === '') return fallback;
+    if (allowedValues && !allowedValues.includes(val)) return fallback;
+    return val;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function saveCameraState(key, val) {
+  if (!isRememberCameraEnabled()) return;
+  try {
+    if (val === null || val === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, String(val));
+  } catch (_) {}
+}
+
+function saveAllCameraSettings() {
+  if (!isRememberCameraEnabled()) return;
+  saveCameraState(CAMERA_STORAGE_KEYS.webcamMode, webcamMode);
+  saveCameraState(CAMERA_STORAGE_KEYS.facingMode, currentFacingMode);
+  saveCameraState(CAMERA_STORAGE_KEYS.flipH, camFlipH ? 'true' : 'false');
+  saveCameraState(CAMERA_STORAGE_KEYS.flipV, camFlipV ? 'true' : 'false');
+  saveCameraState(CAMERA_STORAGE_KEYS.rotate, String(camRotate));
+  saveCameraState(CAMERA_STORAGE_KEYS.zoom, String(camZoom));
+  saveCameraState(CAMERA_STORAGE_KEYS.flash, camFlashEnabled ? 'true' : 'false');
+  saveCameraState(CAMERA_STORAGE_KEYS.grid, camGridEnabled ? 'true' : 'false');
+  saveCameraState(CAMERA_STORAGE_KEYS.timer, String(camTimerSeconds));
+  saveCameraState(CAMERA_STORAGE_KEYS.recordDuration, String(camRecordDuration));
+  saveCameraState(CAMERA_STORAGE_KEYS.gesture, camGestureEnabled ? 'true' : 'false');
+  saveCameraState(CAMERA_STORAGE_KEYS.arFilter, activeFaceFilter);
+  saveCameraState(CAMERA_STORAGE_KEYS.colorFilter, activeColorFilter);
+  saveCameraState(CAMERA_STORAGE_KEYS.warpFilter, activeWarpFilter);
+  saveCameraState(CAMERA_STORAGE_KEYS.effectsTab, activeEffectsSheetTab);
 }
 
 function getSavedThemeMode() {
@@ -81,17 +139,18 @@ let activeTab = getSavedState(LOCKET_STORAGE_KEYS.activeTab, 'post', VALID_TABS)
 let currentUploadMode = getSavedState(LOCKET_STORAGE_KEYS.uploadMode, 'webcam', ['webcam', 'file']);
 let currentFriendsSubtab = getSavedState(LOCKET_STORAGE_KEYS.friendsSubtab, 'list', ['list', 'requests']);
 let socket = null;
-let currentFacingMode = 'user';
-let webcamMode = getSavedState(LOCKET_STORAGE_KEYS.webcamMode, 'photo', ['photo', 'video']); // 'photo' | 'video'
-let camFlipH = false;
-let camFlipV = false;
-let camRotate = 0; // 0, 90, 180, 270
-let camZoom = 1;   // 1, 1.5, 2
-let camFlashEnabled = false;
-let camGridEnabled = getSavedState(LOCKET_STORAGE_KEYS.camGrid, 'false', ['true', 'false']) === 'true';
-let camTimerSeconds = parseInt(getSavedState(LOCKET_STORAGE_KEYS.camTimer, '0', ['0', '3', '5', '10']), 10) || 0;
-let camRecordDuration = parseInt(getSavedState(LOCKET_STORAGE_KEYS.camRecordDuration, '30', ['5', '10', '15', '30']), 10) || 30;
-let camGestureEnabled = getSavedState(LOCKET_STORAGE_KEYS.camGesture, 'false', ['true', 'false']) === 'true';
+let currentFacingMode = getSavedCameraState(CAMERA_STORAGE_KEYS.facingMode, 'user', ['user', 'environment']);
+let webcamMode = getSavedCameraState(CAMERA_STORAGE_KEYS.webcamMode, 'photo', ['photo', 'video']); // 'photo' | 'video'
+let camFlipH = getSavedCameraState(CAMERA_STORAGE_KEYS.flipH, 'false', ['true', 'false']) === 'true';
+let camFlipV = getSavedCameraState(CAMERA_STORAGE_KEYS.flipV, 'false', ['true', 'false']) === 'true';
+let camRotate = parseInt(getSavedCameraState(CAMERA_STORAGE_KEYS.rotate, '0', ['0', '90', '180', '270']), 10) || 0; // 0, 90, 180, 270
+const _savedCamZoom = parseFloat(getSavedCameraState(CAMERA_STORAGE_KEYS.zoom, '1'));
+let camZoom = Number.isFinite(_savedCamZoom) ? Math.max(0.5, Math.min(3.0, Math.round(_savedCamZoom * 100) / 100)) : 1;   // 0.5..3
+let camFlashEnabled = getSavedCameraState(CAMERA_STORAGE_KEYS.flash, 'false', ['true', 'false']) === 'true';
+let camGridEnabled = getSavedCameraState(CAMERA_STORAGE_KEYS.grid, 'false', ['true', 'false']) === 'true';
+let camTimerSeconds = parseInt(getSavedCameraState(CAMERA_STORAGE_KEYS.timer, '0', ['0', '3', '5', '10']), 10) || 0;
+let camRecordDuration = parseInt(getSavedCameraState(CAMERA_STORAGE_KEYS.recordDuration, '30', ['5', '10', '15', '30']), 10) || 30;
+let camGestureEnabled = getSavedCameraState(CAMERA_STORAGE_KEYS.gesture, 'false', ['true', 'false']) === 'true';
 let handLandmarkerInstance = null;
 let handLandmarkerLoadPromise = null;
 let gestureRafId = null;
@@ -99,11 +158,11 @@ let gestureLastDetectMs = 0;
 let gestureHoldStartMs = 0;
 let gestureMissedFrames = 0;
 let gestureCooldownUntil = 0;
-let activeFaceFilter = getSavedState(LOCKET_STORAGE_KEYS.camArFilter, 'none');
-let activeColorFilter = getSavedState(LOCKET_STORAGE_KEYS.camColorFilter, 'none');
-let activeWarpFilter = getSavedState(LOCKET_STORAGE_KEYS.camWarpFilter, 'none');
+let activeFaceFilter = getSavedCameraState(CAMERA_STORAGE_KEYS.arFilter, 'none');
+let activeColorFilter = getSavedCameraState(CAMERA_STORAGE_KEYS.colorFilter, 'none');
+let activeWarpFilter = getSavedCameraState(CAMERA_STORAGE_KEYS.warpFilter, 'none');
 let isFilterDrawerOpen = false;
-let activeEffectsSheetTab = 'ar';
+let activeEffectsSheetTab = getSavedCameraState(CAMERA_STORAGE_KEYS.effectsTab, 'ar', ['ar', 'warp', 'color', 'timer']);
 let fxLoopRafId = null;
 let webcamGlFxEngine = null;
 let faceLandmarkerInstance = null;
@@ -172,12 +231,17 @@ function restoreVisualStateBeforeAuth() {
   applyThemeMode(currentThemeMode, true);
   const rememberToggle = document.getElementById('setting-toggle-remember-tab');
   if (rememberToggle) rememberToggle.checked = isRememberTabEnabled();
+  const rememberCamToggle = document.getElementById('setting-toggle-remember-camera');
+  if (rememberCamToggle) rememberCamToggle.checked = isRememberCameraEnabled();
 
   applyTabVisualClasses(activeTab, true, null);
   applyFeedFilterVisual(currentFeedFilter, true);
   applyUploadModeVisual(currentUploadMode, true);
   applyWebcamModeVisual(webcamMode, true);
   applyFriendsSubtabVisual(currentFriendsSubtab, true);
+  if (typeof switchEffectsSheetTab === 'function') {
+    switchEffectsSheetTab(activeEffectsSheetTab, false);
+  }
 }
 
 function getEffectiveTheme(mode) {
@@ -236,7 +300,6 @@ function toggleRememberTabSetting(enabled) {
       saveState(LOCKET_STORAGE_KEYS.activeTab, activeTab);
       saveState(LOCKET_STORAGE_KEYS.feedFilter, currentFeedFilter);
       saveState(LOCKET_STORAGE_KEYS.uploadMode, currentUploadMode);
-      saveState(LOCKET_STORAGE_KEYS.webcamMode, webcamMode);
       saveState(LOCKET_STORAGE_KEYS.friendsSubtab, currentFriendsSubtab);
       saveState(LOCKET_STORAGE_KEYS.presetCategory, activeCategory);
       if (activePeerUid) saveState(LOCKET_STORAGE_KEYS.activeChatPeer, activePeerUid);
@@ -244,6 +307,19 @@ function toggleRememberTabSetting(enabled) {
     } else {
       Object.values(LOCKET_STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
       showToast('Đã tắt nhớ tab cũ: Tải lại trang sẽ luôn mở Camera', 'info');
+    }
+  } catch (_) {}
+}
+
+function toggleRememberCameraSetting(enabled) {
+  try {
+    localStorage.setItem(REMEMBER_CAMERA_STORAGE_KEY, enabled ? 'true' : 'false');
+    if (enabled) {
+      saveAllCameraSettings();
+      showToast('Đã bật: Sẽ tự động nhớ tất cả cài đặt Camera khi tải lại trang', 'success');
+    } else {
+      Object.values(CAMERA_STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
+      showToast('Đã tắt nhớ cài đặt Camera: Tải lại trang sẽ đưa Camera về mặc định', 'info');
     }
   } catch (_) {}
 }
@@ -750,6 +826,8 @@ function switchTab(tabId, options = {}) {
     applyThemeMode(currentThemeMode, true);
     const rememberToggle = document.getElementById('setting-toggle-remember-tab');
     if (rememberToggle) rememberToggle.checked = isRememberTabEnabled();
+    const rememberCamToggle = document.getElementById('setting-toggle-remember-camera');
+    if (rememberCamToggle) rememberCamToggle.checked = isRememberCameraEnabled();
   }
 
   // Tự động bật Camera khi vào tab Camera / Đăng ảnh; dừng webcam khi rời khỏi để tiết kiệm pin
@@ -2067,9 +2145,10 @@ function renderCameraFilterCarousel() {
   );
 }
 
-function switchEffectsSheetTab(tabId) {
+function switchEffectsSheetTab(tabId, persist = true) {
   const valid = ['ar', 'warp', 'color', 'timer'];
   activeEffectsSheetTab = valid.includes(tabId) ? tabId : 'ar';
+  if (persist) saveCameraState(CAMERA_STORAGE_KEYS.effectsTab, activeEffectsSheetTab);
   const activeColors = {
     ar: 'bg-amber-400 text-black shadow font-bold',
     warp: 'bg-cyan-400 text-black shadow font-bold',
@@ -2139,9 +2218,9 @@ async function clearAllCameraEffects() {
   activeFaceFilter = 'none';
   activeWarpFilter = 'none';
   activeColorFilter = 'none';
-  saveState(LOCKET_STORAGE_KEYS.camArFilter, 'none');
-  saveState(LOCKET_STORAGE_KEYS.camWarpFilter, 'none');
-  saveState(LOCKET_STORAGE_KEYS.camColorFilter, 'none');
+  saveCameraState(CAMERA_STORAGE_KEYS.arFilter, 'none');
+  saveCameraState(CAMERA_STORAGE_KEYS.warpFilter, 'none');
+  saveCameraState(CAMERA_STORAGE_KEYS.colorFilter, 'none');
   stopCameraFxLoop();
   stopCameraFaceFilterLoop();
   syncCameraFilterUI();
@@ -2447,7 +2526,7 @@ function toggleCameraFilterDrawer() {
 async function selectCameraArFilter(filterId) {
   if (!CAMERA_AR_FILTERS.some(f => f.id === filterId)) filterId = 'none';
   activeFaceFilter = filterId;
-  saveState(LOCKET_STORAGE_KEYS.camArFilter, filterId);
+  saveCameraState(CAMERA_STORAGE_KEYS.arFilter, filterId);
   syncCameraFilterUI();
   try { navigator.vibrate?.(10); } catch (_) {}
 
@@ -2461,7 +2540,7 @@ async function selectCameraArFilter(filterId) {
 async function selectCameraWarpFilter(filterId) {
   if (!CAMERA_WARP_FILTERS.some(f => f.id === filterId)) filterId = 'none';
   activeWarpFilter = filterId;
-  saveState(LOCKET_STORAGE_KEYS.camWarpFilter, filterId);
+  saveCameraState(CAMERA_STORAGE_KEYS.warpFilter, filterId);
   syncCameraFilterUI();
   try { navigator.vibrate?.(10); } catch (_) {}
 
@@ -2481,7 +2560,7 @@ async function selectCameraWarpFilter(filterId) {
 function selectCameraColorFilter(filterId) {
   if (!CAMERA_COLOR_FILTERS.some(f => f.id === filterId)) filterId = 'none';
   activeColorFilter = filterId;
-  saveState(LOCKET_STORAGE_KEYS.camColorFilter, filterId);
+  saveCameraState(CAMERA_STORAGE_KEYS.colorFilter, filterId);
   syncCameraFilterUI();
   try { navigator.vibrate?.(10); } catch (_) {}
 }
@@ -3604,7 +3683,7 @@ async function startCameraHandGestureLoop() {
   } catch (err) {
     console.warn('HandLandmarker load error:', err);
     camGestureEnabled = false;
-    saveState(LOCKET_STORAGE_KEYS.camGesture, 'false');
+    saveCameraState(CAMERA_STORAGE_KEYS.gesture, 'false');
     stopCameraHandGestureLoop();
     showToast('Không thể tải AI nhận diện cử chỉ tay (kiểm tra kết nối mạng).', 'error');
     return;
@@ -3736,7 +3815,7 @@ async function startCameraHandGestureLoop() {
 
 async function toggleCameraHandGesture() {
   camGestureEnabled = !camGestureEnabled;
-  saveState(LOCKET_STORAGE_KEYS.camGesture, camGestureEnabled ? 'true' : 'false');
+  saveCameraState(CAMERA_STORAGE_KEYS.gesture, camGestureEnabled ? 'true' : 'false');
   syncCameraGridAndTimerUI();
   try { navigator.vibrate?.(12); } catch (_) {}
 
@@ -3753,7 +3832,7 @@ async function toggleCameraHandGesture() {
 
 function toggleCameraGrid() {
   camGridEnabled = !camGridEnabled;
-  saveState(LOCKET_STORAGE_KEYS.camGrid, camGridEnabled ? 'true' : 'false');
+  saveCameraState(CAMERA_STORAGE_KEYS.grid, camGridEnabled ? 'true' : 'false');
   syncCameraGridAndTimerUI();
   try { navigator.vibrate?.(10); } catch (_) {}
   showToast(camGridEnabled ? 'Đã bật lưới căn bố cục 3x3' : 'Đã tắt lưới 3x3', 'info');
@@ -3768,7 +3847,7 @@ function setCameraTimerDelay(seconds) {
   const parsed = valid.includes(Number(seconds)) ? Number(seconds) : 0;
   camTimerSeconds = parsed;
   isTimerDrawerOpen = parsed > 0;
-  saveState(LOCKET_STORAGE_KEYS.camTimer, String(parsed));
+  saveCameraState(CAMERA_STORAGE_KEYS.timer, String(parsed));
   applyWebcamModeVisual(webcamMode, true);
   try { navigator.vibrate?.(10); } catch (_) {}
   showToast(parsed > 0 ? `Đã đặt hẹn giờ đếm ngược ${parsed} giây` : 'Đã tắt hẹn giờ đếm ngược', 'info');
@@ -3778,7 +3857,7 @@ function setRecordAutoStopDuration(seconds) {
   const valid = [5, 10, 15, 30];
   const parsed = valid.includes(Number(seconds)) ? Number(seconds) : 30;
   camRecordDuration = parsed;
-  saveState(LOCKET_STORAGE_KEYS.camRecordDuration, String(parsed));
+  saveCameraState(CAMERA_STORAGE_KEYS.recordDuration, String(parsed));
   applyWebcamModeVisual(webcamMode, true);
   try { navigator.vibrate?.(10); } catch (_) {}
   showToast(`Đã đặt tự dừng quay sau ${parsed} giây`, 'info');
@@ -3924,7 +4003,7 @@ function setWebcamMode(mode, options = {}) {
   if (webcamMode === mode && persist && !keepRecording) return;
   if (!keepRecording) cancelCameraCountdown();
   webcamMode = mode;
-  if (persist) saveState(LOCKET_STORAGE_KEYS.webcamMode, mode);
+  if (persist) saveCameraState(CAMERA_STORAGE_KEYS.webcamMode, mode);
 
   if (!keepRecording) {
     // Dừng quay nếu đang dở dang
@@ -4376,6 +4455,18 @@ async function startWebcam(overrideDeviceId = null) {
     }
     syncZoomAvailabilityUI();
     isStartingWebcam = false;
+    if (
+      webcamStream &&
+      !overrideDeviceId &&
+      !cameraCapabilitiesState.hasSub1HwZoom &&
+      cameraCapabilitiesState.ultraWideDeviceId &&
+      currentFacingMode === 'environment' &&
+      camZoom < 0.85 &&
+      !cameraCapabilitiesState.usingUltraWideDevice
+    ) {
+      startWebcam(cameraCapabilitiesState.ultraWideDeviceId);
+      return;
+    }
     syncWebcamFlashState();
     if (camGestureEnabled && webcamStream) {
       startCameraHandGestureLoop();
@@ -4456,18 +4547,21 @@ function applyWebcamVideoTransform(withTransition = true) {
 
 function toggleWebcamFlipH() {
   camFlipH = !camFlipH;
+  saveCameraState(CAMERA_STORAGE_KEYS.flipH, camFlipH ? 'true' : 'false');
   applyWebcamVideoTransform();
   try { navigator.vibrate?.(10); } catch (_) {}
 }
 
 function toggleWebcamFlipV() {
   camFlipV = !camFlipV;
+  saveCameraState(CAMERA_STORAGE_KEYS.flipV, camFlipV ? 'true' : 'false');
   applyWebcamVideoTransform();
   try { navigator.vibrate?.(10); } catch (_) {}
 }
 
 function rotateWebcam() {
   camRotate = (camRotate + 90) % 360;
+  saveCameraState(CAMERA_STORAGE_KEYS.rotate, String(camRotate));
   applyWebcamVideoTransform();
   try { navigator.vibrate?.(10); } catch (_) {}
 }
@@ -4479,6 +4573,7 @@ function setWebcamZoom(val, withTransition = true) {
   // Tránh đen viền khi camera không có ống kính 0.5x thực tế
   if (rawVal < 0.99 && !sub1Ok) {
     camZoom = 1;
+    saveCameraState(CAMERA_STORAGE_KEYS.zoom, '1');
     applyWebcamVideoTransform(withTransition);
     if (withTransition && rawVal <= 0.6) {
       showToast('Camera hiện tại không có ống kính 0.5x, giữ khung hình rộng nhất (1x)', 'info');
@@ -4495,17 +4590,20 @@ function setWebcamZoom(val, withTransition = true) {
     const wantUltraWide = nextZoom < 0.85;
     if (wantUltraWide && !cameraCapabilitiesState.usingUltraWideDevice && !isStartingWebcam) {
       camZoom = nextZoom;
+      saveCameraState(CAMERA_STORAGE_KEYS.zoom, String(camZoom));
       startWebcam(cameraCapabilitiesState.ultraWideDeviceId);
       return;
     }
     if (!wantUltraWide && cameraCapabilitiesState.usingUltraWideDevice && !isStartingWebcam) {
       camZoom = nextZoom;
+      saveCameraState(CAMERA_STORAGE_KEYS.zoom, String(camZoom));
       startWebcam(cameraCapabilitiesState.wideDeviceId || null);
       return;
     }
   }
 
   camZoom = nextZoom;
+  saveCameraState(CAMERA_STORAGE_KEYS.zoom, String(camZoom));
   applyWebcamVideoTransform(withTransition);
 }
 
@@ -4604,6 +4702,9 @@ function resetWebcamTransform() {
   camFlipH = false;
   camFlipV = false;
   camRotate = 0;
+  saveCameraState(CAMERA_STORAGE_KEYS.flipH, 'false');
+  saveCameraState(CAMERA_STORAGE_KEYS.flipV, 'false');
+  saveCameraState(CAMERA_STORAGE_KEYS.rotate, '0');
   setWebcamZoom(1, true);
   showToast('Đã đưa góc camera về mặc định', 'info');
 }
@@ -4648,6 +4749,7 @@ async function syncWebcamFlashState() {
 
 async function toggleWebcamFlash() {
   camFlashEnabled = !camFlashEnabled;
+  saveCameraState(CAMERA_STORAGE_KEYS.flash, camFlashEnabled ? 'true' : 'false');
   await syncWebcamFlashState();
   try { navigator.vibrate?.(12); } catch (_) {}
   if (camFlashEnabled) {
@@ -4718,6 +4820,7 @@ function retakeWebcamPhoto() {
 
 async function flipWebcam() {
   currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+  saveCameraState(CAMERA_STORAGE_KEYS.facingMode, currentFacingMode);
   showToast(`Đang chuyển camera sang ${currentFacingMode === 'user' ? 'Trước (Selfie)' : 'Sau'}...`, 'info');
   await startWebcam();
 }

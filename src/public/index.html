@@ -1135,11 +1135,28 @@
               <div class="space-y-1">
                 <span class="text-xs font-bold text-white block">Nhớ tab & vị trí cũ khi tải lại trang</span>
                 <p class="text-[11px] text-gray-400 leading-relaxed">
-                  Khi bật (mặc định), reload trang sẽ mở lại đúng tab, bộ lọc, chế độ camera và cuộc trò chuyện bạn đang xem. Tắt để luôn mở màn hình Camera.
+                  Khi bật (mặc định), reload trang sẽ mở lại đúng tab, bộ lọc bảng tin, mục bạn bè và cuộc trò chuyện bạn đang xem. Tắt để luôn mở màn hình Camera.
                 </p>
               </div>
               <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
                 <input type="checkbox" id="setting-toggle-remember-tab" class="sr-only peer" onchange="toggleRememberTabSetting(this.checked)" checked>
+                <div class="w-11 h-6 bg-obsidian-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500 border border-white/20"></div>
+              </label>
+            </div>
+
+            <!-- Remember All Camera Settings Toggle (Default ON) -->
+            <div class="md:col-span-2 p-4 rounded-2xl bg-black/40 border border-white/5 flex items-center justify-between gap-4">
+              <div class="space-y-1">
+                <span class="text-xs font-bold text-white flex items-center gap-1.5">
+                  <i data-lucide="camera" class="w-3.5 h-3.5 text-amber-400"></i>
+                  <span>Nhớ tất cả cài đặt Camera khi tải lại trang</span>
+                </span>
+                <p class="text-[11px] text-gray-400 leading-relaxed">
+                  Khi bật, toàn bộ hiệu ứng AR, bộ lọc màu, méo mặt, hẹn giờ chụp/quay, thời lượng tự dừng, lưới 3x3, cử chỉ tay, zoom, flash, xoay/lật và cam trước/sau đều được ghi nhớ. Tắt để camera luôn về mặc định mỗi lần mở lại.
+                </p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                <input type="checkbox" id="setting-toggle-remember-camera" class="sr-only peer" onchange="toggleRememberCameraSetting(this.checked)" checked>
                 <div class="w-11 h-6 bg-obsidian-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500 border border-white/20"></div>
               </label>
             </div>
