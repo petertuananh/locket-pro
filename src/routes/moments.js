@@ -104,7 +104,15 @@ function parseFeedPaginationQuery(query = {}) {
 }
 
 async function fetchFeedMoments(client, options = {}) {
-  const { filteredByUserId = null, limit = 15, page = 1, offset = null, pageToken = null } = options;
+  const {
+    filteredByUserId = null,
+    limit = 15,
+    page = 1,
+    offset = null,
+    pageToken = null,
+    viewerUid = null,
+    authorProfileOverride = null
+  } = options;
   const uid = client.session.uid;
   const idToken = await client.session.getValidToken();
 
@@ -202,20 +210,22 @@ async function fetchFeedMoments(client, options = {}) {
     const overlays = parseFirestoreValue(fields.overlays) || [];
     const suggestedReactions = parseFirestoreValue(fields.suggested_reactions) || [];
 
-    const isMe = authorUid === uid;
-    const friendInfo = friendsMap.get(authorUid) || (isMe ? {
-      name: 'Tôi (Chính bạn)',
-      first_name: 'Tôi',
-      last_name: '',
-      username: 'me',
-      profile_picture_url: client.session.profile_picture_url || ''
-    } : {
-      name: 'Bạn bè Locket',
-      first_name: 'Bạn bè',
-      last_name: 'Locket',
-      username: '',
-      profile_picture_url: ''
-    });
+    const isMe = authorUid === (viewerUid || uid);
+    const friendInfo = (authorProfileOverride && (!filteredByUserId || authorUid === filteredByUserId))
+      ? authorProfileOverride
+      : (friendsMap.get(authorUid) || (isMe ? {
+        name: 'Tôi (Chính bạn)',
+        first_name: 'Tôi',
+        last_name: '',
+        username: 'me',
+        profile_picture_url: client.session.profile_picture_url || ''
+      } : {
+        name: 'Bạn bè Locket',
+        first_name: 'Bạn bè',
+        last_name: 'Locket',
+        username: '',
+        profile_picture_url: ''
+      }));
 
     const pillInfo = buildPillInfoFromOverlays(overlays, caption);
     const finalCaption = caption || (pillInfo && pillInfo.text) || '';
@@ -437,15 +447,47 @@ router.get('/rollcall', requireAuth, async (req, res) => {
   }
 });
 
-// 5. Lấy khoảnh khắc của một người bạn cụ thể (hỗ trợ phân trang)
+// 5. Lấy khoảnh khắc của một người bạn cụ thể (hỗ trợ phân trang & fallback tài khoản trong hệ thống)
 router.get('/user/:userUid', requireAuth, async (req, res) => {
   try {
     const { client } = await locketManager.getActiveClientForUser(req.user.id);
     const { userUid } = req.params;
-    const page = parseInt(req.query.page, 10) || 1;
-    const limit = parseInt(req.query.limit, 10) || 12;
+    const { limit, page, offset, pageToken } = parseFeedPaginationQuery(req.query);
 
-    const moments = await fetchFeedMoments(client, { filteredByUserId: userUid, limit, page });
+    let moments = await fetchFeedMoments(client, { filteredByUserId: userUid, limit, page, offset, pageToken });
+
+    // Nếu chưa phải bạn bè trên feed của user hiện tại nhưng userUid thuộc một LocketAccount nội bộ cho phép xem hồ sơ,
+    // lấy trực tiếp khoảnh khắc từ tài khoản đó (đồng bộ với /api/locket/friends/profile/:identifier)
+    if ((!moments || moments.length === 0) && userUid && userUid !== client.session?.uid) {
+      const dbAccount = await prisma.locketAccount.findFirst({
+        where: { locket_uid: userUid }
+      });
+      if (dbAccount && dbAccount.allow_view_full_profile !== false) {
+        try {
+          const targetClient = await locketManager.getClient(dbAccount);
+          const fullName = [dbAccount.first_name, dbAccount.last_name].filter(Boolean).join(' ').trim() ||
+            dbAccount.username || dbAccount.label || 'Người dùng Locket';
+          moments = await fetchFeedMoments(targetClient, {
+            filteredByUserId: userUid,
+            limit,
+            page,
+            offset,
+            pageToken,
+            viewerUid: client.session?.uid,
+            authorProfileOverride: {
+              name: fullName,
+              first_name: dbAccount.first_name || '',
+              last_name: dbAccount.last_name || '',
+              username: dbAccount.username || '',
+              profile_picture_url: dbAccount.avatar_url || ''
+            }
+          });
+        } catch (fallbackErr) {
+          console.warn('Fallback fetch user moments via dbAccount failed:', fallbackErr.message);
+        }
+      }
+    }
+
     res.json({
       code: 200,
       success: true,
@@ -453,7 +495,9 @@ router.get('/user/:userUid', requireAuth, async (req, res) => {
       pagination: (moments && moments.pagination) || {
         page,
         limit,
+        offset,
         hasMore: false,
+        nextPageToken: null,
         count: (moments || []).length
       }
     });
