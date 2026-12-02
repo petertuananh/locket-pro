@@ -204,6 +204,11 @@
           <span>Thêm nick</span>
         </button>
 
+        <!-- About / Story Link -->
+        <a href="/about" title="Câu chuyện dự án & Miễn trừ trách nhiệm" class="w-9 h-9 rounded-full liquid-btn flex items-center justify-center hover:border-amber-400/50 hover:text-amber-300 text-gray-300 transition">
+          <i data-lucide="info" class="w-4 h-4"></i>
+        </a>
+
         <!-- User Logout Menu -->
         <button onclick="logout()" title="Đăng xuất" class="w-9 h-9 rounded-full liquid-btn flex items-center justify-center hover:border-rose-400/50 hover:text-rose-300 text-gray-300 transition">
           <i data-lucide="log-out" class="w-4 h-4"></i>
@@ -1273,7 +1278,11 @@
 
       <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-gray-500">
         <p>© 2026 CÔNG TY TNHH GIẢI PHÁP SỐ SOFTLAB. All rights reserved.</p>
-        <p class="text-gray-500">Hỗ trợ kỹ thuật: <a href="mailto:contact@softlab.vn" class="text-gray-400 hover:text-white">contact@softlab.vn</a></p>
+        <div class="flex flex-wrap items-center gap-4 text-gray-500">
+          <a href="/about" class="text-amber-400 hover:underline font-semibold">Câu chuyện dự án &amp; Miễn trừ trách nhiệm</a>
+          <span>•</span>
+          <span>Hỗ trợ kỹ thuật: <a href="mailto:contact@softlab.vn" class="text-gray-400 hover:text-white">contact@softlab.vn</a></span>
+        </div>
       </div>
     </div>
   </footer>
