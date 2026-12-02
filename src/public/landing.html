@@ -146,9 +146,9 @@
 
       <nav class="hidden md:flex items-center gap-6 lg:gap-8 text-sm font-medium text-gray-300">
         <a href="#features" class="hover:text-amber-400 transition">Tính năng</a>
-        <a href="#about-locket-pro" class="hover:text-amber-400 transition">Cách hoạt động</a>
-        <a href="/about" class="hover:text-amber-400 transition">Câu chuyện &amp; Tri ân</a>
+        <a href="/about" class="hover:text-amber-400 transition">Câu chuyện &amp; Kiến trúc</a>
         <a href="#download-official" class="hover:text-amber-400 transition">Tải App chính thức</a>
+        <a href="#comparison" class="hover:text-amber-400 transition">So sánh</a>
       </nav>
 
       <!-- Auth Action in Header (Changes to User profile & "Vào App" if logged in) -->
@@ -363,97 +363,55 @@
     </div>
   </section>
 
-  <!-- About Locket Pro Section -->
+  <!-- About Locket Pro Bridge Section (Full story & architecture live on /about) -->
   <section id="about-locket-pro" class="py-20 border-t border-white/[0.08] relative overflow-hidden">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
-      
-      <div class="text-center max-w-3xl mx-auto space-y-4">
-        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-          <i data-lucide="info" class="w-4 h-4"></i>
-          <span>Kiến Trúc & Công Nghệ Đột Phá</span>
-        </div>
-        <h2 class="text-3xl sm:text-4xl font-extrabold text-white">
-          Về Locket Pro & Cách Thức Hoạt Động
-        </h2>
-        <p class="text-sm sm:text-base text-gray-400 leading-relaxed">
-          Tìm hiểu bản chất của Locket Pro: Ứng dụng này là gì, tại sao hoạt động được trên nền web mà không cần thông qua ứng dụng di động?
-        </p>
-      </div>
-
-      <!-- What is Locket Pro -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-        <div class="glass-panel p-8 sm:p-10 rounded-3xl space-y-5">
-          <h3 class="text-2xl font-bold text-white flex items-center gap-3">
-            <span class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-sm font-bold">1</span>
-            <span>Locket Pro là gì?</span>
-          </h3>
-          <p class="text-sm text-gray-300 leading-relaxed">
-            <b>Locket Pro</b> là giải pháp <b>Web Client độc lập</b> hoàn chỉnh cho mạng xã hội Locket Camera. Thay vì người dùng chỉ có thể chụp ảnh trực tiếp từ camera điện thoại thông qua app chính thức trên iOS / Android, Locket Pro mở khóa toàn bộ tiềm năng của Locket ngay trên trình duyệt web của bất kỳ thiết bị nào (Máy tính, Laptop, MacBook, iPad, TV hay điện thoại).
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="glass-panel-amber rounded-[32px] p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div class="lg:col-span-7 space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-bold">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Câu chuyện, Kiến trúc &amp; Mã nguồn mở</span>
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-white leading-tight">
+            Từ khoảnh khắc nhỏ cho người thương đến dự án miễn phí cho cộng đồng
+          </h2>
+          <p class="text-sm sm:text-base text-gray-300 leading-relaxed">
+            Locket Pro ra đời để thay thế những bản crack thiếu an tâm bằng một Web Client mã nguồn mở sạch sẽ trên nền tảng SDK <code class="text-amber-300 font-mono text-xs px-1.5 py-0.5 rounded bg-black/35">locket.js</code>, giả lập iOS + FFmpeg HEVC chuẩn Apple và hoàn toàn miễn phí.
           </p>
-          <ul class="space-y-2 text-xs text-gray-400">
-            <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-amber-400"></i> Đăng ảnh từ album máy tính hoặc chụp trực tiếp từ webcam với tính năng lật camera trước / sau</li>
-            <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-amber-400"></i> Nén video dài theo chuẩn Apple HEVC &lt;6MB để đăng lên khoảnh khắc bạn bè</li>
-            <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-amber-400"></i> Tự do gắn huy hiệu, mẫu giờ hiện tại, vị trí GPS và hơn 158 bộ sưu tập Gradient</li>
-            <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-amber-400"></i> Quản lý đồng thời nhiều tài khoản Locket và trò chuyện trực tiếp realtime</li>
-          </ul>
-        </div>
-
-        <div class="glass-panel p-8 sm:p-10 rounded-3xl space-y-5">
-          <h3 class="text-2xl font-bold text-white flex items-center gap-3">
-            <span class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-sm font-bold">2</span>
-            <span>Tại sao Locket Pro hoạt động được?</span>
-          </h3>
-          <p class="text-sm text-gray-300 leading-relaxed">
-            Locket Camera vốn không có phiên bản web chính thức và sử dụng cơ chế bảo vệ giao thức API độc quyền của Apple iOS. Để vượt qua rào cản này, Locket Pro ứng dụng các giải pháp kỹ thuật chuyên sâu:
-          </p>
-          <div class="space-y-3 text-xs text-gray-300">
-            <div class="p-3 rounded-xl bg-obsidian-900 border border-white/[0.08]">
-              <strong class="text-amber-400 block mb-1">Mô phỏng phần cứng Apple iOS (Hardware Spoofing):</strong>
-              Hệ thống giả lập hoàn chỉnh thông số kỹ thuật của thiết bị iPhone (iPhone 13 Pro đến 15 Pro Max), bao gồm mã phân phối Bundle ID, mã thiết bị Firebase GMPID và các cờ mã hóa Protobuf, giúp máy chủ Locket nhận diện kết nối như từ một iPhone chính thức.
-            </div>
-            <div class="p-3 rounded-xl bg-obsidian-900 border border-white/[0.08]">
-              <strong class="text-amber-400 block mb-1">SDK locket.js (HMKK69):</strong>
-              Tích hợp trực tiếp thư viện mã nguồn mở locket.js v0.0.3, giao tiếp an toàn qua Firebase REST, Google Cloud Storage CDN và Firestore WebSockets.
-            </div>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <a href="/about" class="px-6 py-3 rounded-2xl text-xs font-bold text-black bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 shadow-lg shadow-amber-500/20 transition flex items-center gap-2">
+              <span>Đọc câu chuyện &amp; Lời cảm ơn</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </a>
+            <a href="/about#architecture" class="px-5 py-3 rounded-2xl liquid-btn text-xs font-semibold text-gray-100 flex items-center gap-2">
+              <i data-lucide="cpu" class="w-4 h-4 text-amber-400"></i>
+              <span>Xem kiến trúc kỹ thuật</span>
+            </a>
+            <a href="/about#open-source-disclaimer" class="px-5 py-3 rounded-2xl liquid-btn text-xs font-semibold text-rose-200 flex items-center gap-2">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400"></i>
+              <span>Miễn trừ trách nhiệm</span>
+            </a>
           </div>
         </div>
-      </div>
 
-      <!-- Tech Architecture 4 Pillars -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div class="glass-panel p-6 rounded-2xl space-y-3">
-          <i data-lucide="cpu" class="w-6 h-6 text-amber-400"></i>
-          <h4 class="font-bold text-white text-base">Media Pipeline FFmpeg</h4>
-          <p class="text-xs text-gray-400 leading-relaxed">
-            Tự động transcode và nén video H.265 (tag hvc1) đạt tiêu chuẩn Apple Locket &lt;6MB cùng ảnh đại diện WebP độ nét cao.
-          </p>
-        </div>
-
-        <div class="glass-panel p-6 rounded-2xl space-y-3">
-          <i data-lucide="key" class="w-6 h-6 text-amber-400"></i>
-          <h4 class="font-bold text-white text-base">Firebase Auto Refresh</h4>
-          <p class="text-xs text-gray-400 leading-relaxed">
-            Cơ chế làm mới Refresh Token Firebase tự động trong nền, giúp tài khoản duy trì đăng nhập ổn định mà không bị ngắt quãng.
-          </p>
-        </div>
-
-        <div class="glass-panel p-6 rounded-2xl space-y-3">
-          <i data-lucide="shield" class="w-6 h-6 text-amber-400"></i>
-          <h4 class="font-bold text-white text-base">Bảo Mật Google OAuth</h4>
-          <p class="text-xs text-gray-400 leading-relaxed">
-            Dữ liệu người dùng được phân tách và bảo vệ bằng Google OAuth 2.0 và JWT session, chống tấn công giả mạo CSRF.
-          </p>
-        </div>
-
-        <div class="glass-panel p-6 rounded-2xl space-y-3">
-          <i data-lucide="layers" class="w-6 h-6 text-amber-400"></i>
-          <h4 class="font-bold text-white text-base">Đa Tài Khoản Độc Lập</h4>
-          <p class="text-xs text-gray-400 leading-relaxed">
-            Lưu trữ session riêng biệt trên PostgreSQL, hỗ trợ chuyển đổi giữa tài khoản chính, phụ và nhóm tức thì.
-          </p>
+        <div class="lg:col-span-5 flex flex-col items-center justify-center">
+          <div class="grid grid-cols-3 gap-3 items-center p-4 rounded-3xl bg-black/35 border border-white/10">
+            <a href="/about#credits" title="Tri ân Em bé Hzyy của anh" class="p-2.5 rounded-2xl bg-rose-500/10 border border-rose-400/25 hover:scale-105 transition flex flex-col items-center gap-1">
+              <img src="/images/stickers/cat%20sticker.png" alt="Em bé Hzyy của anh" class="w-20 h-20 object-contain">
+              <span class="text-[10px] font-bold text-rose-200">Hzyy 💗</span>
+            </a>
+            <a href="/about#story" title="Cảm ơn bạn bè &amp; tester" class="p-2.5 rounded-2xl bg-amber-500/10 border border-amber-400/25 hover:scale-105 transition flex flex-col items-center gap-1">
+              <img src="/images/stickers/download%20(1).png" alt="Bạn bè ủng hộ" class="w-20 h-20 object-contain">
+              <span class="text-[10px] font-bold text-amber-200">Bạn bè 👍</span>
+            </a>
+            <a href="/about#open-source-disclaimer" title="Đọc kỹ miễn trừ trách nhiệm" class="p-2.5 rounded-2xl bg-white/5 border border-white/15 hover:scale-105 transition flex flex-col items-center gap-1">
+              <img src="/images/stickers/download%20(7).png" alt="Lưu ý sử dụng" class="w-20 h-20 object-contain">
+              <span class="text-[10px] font-bold text-gray-200">Lưu ý 📄</span>
+            </a>
+          </div>
+          <p class="text-[11px] text-gray-400 mt-3 text-center">Bấm vào từng thẻ để khám phá câu chuyện &amp; tri ân trên trang About</p>
         </div>
       </div>
-
     </div>
   </section>
 
@@ -545,7 +503,7 @@
   </section>
 
   <!-- Comparison Section -->
-  <section class="py-20 border-t border-white/[0.08]">
+  <section id="comparison" class="py-20 border-t border-white/[0.08]">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center mb-12 space-y-2">
         <h2 class="text-xs uppercase tracking-widest text-amber-400 font-bold">SO SÁNH TÍNH NĂNG</h2>
@@ -594,36 +552,6 @@
             </tr>
           </tbody>
         </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- Special Tribute to locket.js Section -->
-  <section id="thanks" class="py-20 border-t border-white/[0.08] bg-gradient-to-b from-amber-950/20 to-obsidian-900">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-      <div class="inline-flex p-3 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
-        <i data-lucide="heart-handshake" class="w-8 h-8"></i>
-      </div>
-
-      <h2 class="text-3xl sm:text-4xl font-extrabold text-white">
-        Lời Cảm Ơn Đặc Biệt Tới Thư Viện <span class="text-amber-400">locket.js</span>
-      </h2>
-
-      <p class="text-base text-gray-300 leading-relaxed max-w-2xl mx-auto">
-        Dự án <b>Locket Pro</b> tự hào được xây dựng trên nền tảng SDK mã nguồn mở 
-        <a href="https://github.com/hmkk69/locket.js" target="_blank" class="text-amber-400 font-bold hover:underline">locket.js</a> 
-        do tác giả <b>hmkk69</b> dày công nghiên cứu và phát triển. 
-        Thư viện đã tạo ra cầu nối tuyệt vời để cộng đồng lập trình viên có thể tương tác với Locket Camera một cách an toàn và mạnh mẽ.
-      </p>
-
-      <div class="pt-4 flex flex-wrap items-center justify-center gap-4">
-        <a href="https://github.com/hmkk69/locket.js" target="_blank" class="px-6 py-3 rounded-xl bg-obsidian-800 border border-white/20 hover:border-amber-400 text-white font-semibold text-xs transition flex items-center gap-2">
-          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path></svg>
-          <span>Kho lưu trữ locket.js trên GitHub</span>
-        </a>
-        <a href="https://www.npmjs.com/package/locket.js" target="_blank" class="px-6 py-3 rounded-xl bg-amber-500/10 border border-amber-500/40 hover:bg-amber-500/20 text-amber-300 font-semibold text-xs transition flex items-center gap-2">
-          <span>Gói npm: locket.js (v0.0.3)</span>
-        </a>
       </div>
     </div>
   </section>
@@ -705,10 +633,11 @@
       <div class="pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-gray-500">
         <p>© 2026 Locket Pro. Vận hành bởi CÔNG TY TNHH GIẢI PHÁP SỐ SOFTLAB. All rights reserved.</p>
         <div class="flex flex-wrap items-center gap-4">
-          <a href="/about" class="hover:text-amber-400 transition">Về dự án</a>
-          <a href="#about-locket-pro" class="hover:text-amber-400 transition">Cách hoạt động</a>
+          <a href="/about" class="hover:text-amber-400 transition">Câu chuyện dự án</a>
+          <a href="/about#architecture" class="hover:text-amber-400 transition">Kiến trúc kỹ thuật</a>
+          <a href="/about#credits" class="hover:text-amber-400 transition">Lời cảm ơn</a>
+          <a href="#comparison" class="hover:text-amber-400 transition">So sánh</a>
           <a href="#download-official" class="hover:text-amber-400 transition">Tải App chính thức</a>
-          <a href="#features" class="hover:text-amber-400 transition">Tính năng</a>
           <a href="https://github.com/petertuananh/locket-pro" target="_blank" class="hover:text-amber-400 transition">GitHub</a>
         </div>
       </div>

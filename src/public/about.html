@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Câu chuyện Locket Pro - Tại sao dự án ra đời & Tri ân</title>
-  <meta name="description" content="Câu chuyện ra đời của Locket Pro: giải pháp Locket Web mã nguồn mở miễn phí thay cho bản crack thiếu an tâm, được xây dựng trên npm locket.js cùng lời cảm ơn tới Em bé Hzyy của anh, Trang Như Thịnh và bạn bè tester.">
+  <title>Câu chuyện, Kiến trúc & Tri ân - Locket Pro</title>
+  <meta name="description" content="Tại sao Locket Pro ra đời, kiến trúc kỹ thuật với npm locket.js, lời cảm ơn đặc biệt tới Em bé Hzyy của anh, Trang Như Thịnh cùng bạn bè tester, cam kết mã nguồn mở miễn phí và miễn trừ trách nhiệm.">
   <link rel="canonical" href="https://locket.tuananh.dev/about">
   <meta name="robots" content="index, follow">
   <link rel="icon" type="image/webp" href="/images/locket.webp">
@@ -12,8 +12,8 @@
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://locket.tuananh.dev/about">
   <meta property="og:site_name" content="Locket Pro">
-  <meta property="og:title" content="Câu chuyện Locket Pro - Mã nguồn mở miễn phí & Lời cảm ơn">
-  <meta property="og:description" content="Lý do ra đời Locket Pro, sự hỗ trợ của thư viện locket.js, lời tri ân tới những người đồng hành và cam kết mã nguồn mở miễn phí.">
+  <meta property="og:title" content="Câu chuyện, Kiến trúc & Tri ân - Locket Pro">
+  <meta property="og:description" content="Lý do ra đời Locket Pro, kiến trúc công nghệ, lời tri ân và cam kết mã nguồn mở miễn phí.">
   <meta property="og:image" content="https://locket.tuananh.dev/images/locket.webp">
   <meta property="og:locale" content="vi_VN">
   <meta name="theme-color" content="#090B0E">
@@ -40,15 +40,27 @@
   </script>
   <link rel="stylesheet" href="/css/custom.css">
   <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-8px) rotate(2deg); }
+    }
+    .sticker-float {
+      animation: floatSlow 4.5s ease-in-out infinite;
+    }
+    .sticker-shadow {
+      filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.55));
+    }
+  </style>
 </head>
 <body class="bg-obsidian-900 text-gray-100 min-h-screen selection:bg-amber-500 selection:text-black flex flex-col">
 
-  <!-- Floating Particles Background -->
+  <!-- Floating Particles Canvas -->
   <script src="/js/particles.js"></script>
 
   <!-- Sticky Navigation Bar -->
   <header class="sticky top-0 z-50 px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3">
-    <div class="max-w-6xl mx-auto px-4 sm:px-5 h-16 rounded-[28px] liquid-glass-bar flex items-center justify-between gap-3">
+    <div class="max-w-7xl mx-auto px-4 sm:px-5 h-16 rounded-[28px] liquid-glass-bar flex items-center justify-between gap-3">
       <a href="/" class="flex items-center gap-2.5 group shrink-0">
         <img src="/images/locket.webp" alt="Locket Pro" class="w-9 h-9 rounded-2xl shadow-md shadow-amber-500/25 ring-1 ring-white/30 group-hover:scale-105 transition object-cover">
         <div>
@@ -56,18 +68,22 @@
             <span class="font-brand text-2xl text-amber-400 tracking-wide leading-none">Locket Pro</span>
             <span class="hidden sm:inline-block text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40">About</span>
           </div>
-          <p class="text-[10px] text-gray-400 hidden sm:block">Câu chuyện &amp; Giá trị cộng đồng</p>
+          <p class="text-[10px] text-gray-400 hidden sm:block">Câu chuyện &amp; Kiến trúc hệ thống</p>
         </div>
       </a>
 
-      <nav class="hidden md:flex items-center gap-6 text-xs font-semibold text-gray-300">
+      <nav class="hidden lg:flex items-center gap-6 text-xs font-semibold text-gray-300">
         <a href="/" class="hover:text-amber-400 transition">Trang chủ</a>
-        <a href="#story" class="hover:text-amber-400 transition">Tại sao ra đời</a>
+        <a href="#story" class="hover:text-amber-400 transition">Lý do ra đời</a>
+        <a href="#architecture" class="hover:text-amber-400 transition">Cách hoạt động</a>
         <a href="#credits" class="hover:text-amber-400 transition">Lời cảm ơn</a>
         <a href="#open-source-disclaimer" class="hover:text-amber-400 transition">Mã nguồn mở &amp; Lưu ý</a>
       </nav>
 
       <div id="about-header-auth" class="flex items-center gap-2.5">
+        <a href="/" class="hidden sm:inline-flex px-3.5 py-2 rounded-full liquid-btn text-xs font-semibold text-gray-200 hover:text-white">
+          Trang chủ
+        </a>
         <a href="/api/auth/google" class="px-4 py-2 rounded-full text-xs font-bold btn-locket flex items-center gap-1.5 shadow-lg">
           <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
           <span>Đăng nhập Google</span>
@@ -76,218 +92,358 @@
     </div>
   </header>
 
-  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-16 relative z-10">
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-20 relative z-10">
 
-    <!-- Hero Story Header -->
-    <section class="text-center max-w-3xl mx-auto space-y-5">
-      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-bold">
-        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-        <span>Behind The Project • Open Source Story</span>
+    <!-- 1. Split Hero Banner with Expressive Sticker Card -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-bold">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Câu chuyện đằng sau Locket Pro</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+          Làm ra từ một nhu cầu thật,
+          <span class="bg-gradient-to-r from-amber-300 via-yellow-300 to-rose-300 bg-clip-text text-transparent">
+            giữ sự an tâm &amp; miễn phí cho mọi người
+          </span>
+        </h1>
+
+        <p class="text-sm sm:text-base text-gray-300 leading-relaxed max-w-2xl mx-auto lg:mx-0">
+          Không bắt đầu như một sản phẩm thương mại. <strong class="text-white">Locket Pro</strong> được xây dựng để người thương có thể đăng những khoảnh khắc đẹp một cách an toàn mà không phải trả phí hàng tháng hay dùng bản crack trôi nổi — rồi lớn dần nhờ <code class="text-amber-300 font-mono text-xs px-1.5 py-0.5 rounded bg-white/5 border border-white/10">locket.js</code> và sự cổ vũ của bạn bè.
+        </p>
+
+        <div class="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
+          <a href="#credits" class="px-5 py-2.5 rounded-full btn-locket text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+            <span>Đọc lời cảm ơn</span>
+          </a>
+          <a href="https://github.com/petertuananh/locket-pro" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-full liquid-btn text-xs font-bold text-white flex items-center gap-2 hover:border-amber-400/50">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path></svg>
+            <span>GitHub Open Source</span>
+          </a>
+        </div>
       </div>
 
-      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
-        Tại sao lại có
-        <span class="font-brand text-amber-400 font-normal px-1">Locket Pro</span>?
-      </h1>
-
-      <p class="text-sm sm:text-base text-gray-300 leading-relaxed">
-        Không bắt đầu từ một kế hoạch kinh doanh lớn lao nào cả — <strong class="text-white">Locket Pro</strong> được viết nên từ một nhu cầu rất nhỏ, rất thật trong đời sống hằng ngày, niềm đam mê vọc vạch mã nguồn mở và sự ủng hộ ấm áp từ những người xung quanh.
-      </p>
-
-      <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-        <a href="https://github.com/petertuananh/locket-pro" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-full liquid-btn text-xs font-bold text-white flex items-center gap-2 hover:border-amber-400/50">
-          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path></svg>
-          <span>Xem mã nguồn trên GitHub</span>
-        </a>
-        <a href="/app" class="px-5 py-2.5 rounded-full btn-locket text-xs font-bold flex items-center gap-1.5">
-          <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-          <span>Trải nghiệm Locket Pro</span>
-        </a>
+      <!-- Right: Glass Sticker Showcase -->
+      <div class="lg:col-span-5">
+        <div class="glass-panel-amber rounded-[32px] p-6 sm:p-7 relative overflow-hidden">
+          <div class="absolute -top-12 -right-12 w-40 h-40 rounded-full bg-rose-500/20 blur-3xl pointer-events-none"></div>
+          <div class="flex flex-col items-center text-center space-y-4 relative">
+            <div class="relative">
+              <img src="/images/stickers/download%20(11).png" alt="Locket Pro Love Sticker" class="w-40 h-40 object-contain sticker-float sticker-shadow">
+              <img src="/images/stickers/cat%20sticker%20(1).png" alt="Cute Playful Cat" class="w-16 h-16 object-contain absolute -bottom-2 -right-5 rotate-12 sticker-shadow rounded-2xl">
+            </div>
+            <div class="space-y-1.5">
+              <p class="font-brand text-2xl text-amber-300">Peter 💗 Hzyy</p>
+              <p class="text-xs text-gray-300 leading-relaxed max-w-xs">
+                “Thay vì cài app crack thiếu yên tâm, tự viết một chiếc web sạch sẽ để hai đứa và bạn bè dùng chung.”
+              </p>
+            </div>
+            <div class="w-full grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-[11px]">
+              <div class="p-2 rounded-2xl bg-black/30 border border-white/10">
+                <p class="font-extrabold text-amber-300">0đ</p>
+                <p class="text-gray-400">Miễn phí</p>
+              </div>
+              <div class="p-2 rounded-2xl bg-black/30 border border-white/10">
+                <p class="font-extrabold text-emerald-300">OSS</p>
+                <p class="text-gray-400">Mã nguồn mở</p>
+              </div>
+              <div class="p-2 rounded-2xl bg-black/30 border border-white/10">
+                <p class="font-extrabold text-sky-300">SDK</p>
+                <p class="text-gray-400">locket.js</p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 3 Core Reasons Section -->
-    <section id="story" class="space-y-6">
-      <div class="text-center space-y-2">
-        <span class="text-xs uppercase tracking-widest text-amber-400 font-bold">Khởi Nguồn</span>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-white">3 Lý Do Tạo Nên Locket Pro</h2>
+    <!-- 2. 3 Reasons Section (Interactive Story Cards with Stickers) -->
+    <section id="story" class="space-y-8 pt-6 border-t border-white/[0.08]">
+      <div class="text-center max-w-2xl mx-auto space-y-2">
+        <span class="text-xs uppercase tracking-widest text-amber-400 font-bold">Khởi Nguồn Dự Án</span>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-white">3 Điều Tạo Nên Locket Pro</h2>
+        <p class="text-xs sm:text-sm text-gray-400">Từ động lực cá nhân đến nền tảng kỹ thuật và cộng đồng bạn bè xung quanh.</p>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <!-- Reason 1 -->
-        <article class="glass-panel-amber rounded-3xl p-6 sm:p-7 space-y-4 flex flex-col">
-          <div class="flex items-center justify-between">
-            <span class="w-10 h-10 rounded-2xl bg-amber-500/25 border border-amber-400/50 flex items-center justify-center text-amber-300 font-extrabold text-base">01</span>
-            <span class="w-9 h-9 rounded-full bg-rose-500/15 border border-rose-400/35 flex items-center justify-center text-rose-300">
-              <i data-lucide="heart" class="w-4 h-4"></i>
-            </span>
+        <article class="glass-panel rounded-3xl p-6 sm:p-7 flex flex-col justify-between space-y-5 relative overflow-hidden hover:border-rose-400/40 transition group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-extrabold">Lý do #1</span>
+              <img src="/images/stickers/cat%20sticker%20(1).png" alt="Cute Cat Sticker" class="w-12 h-12 object-contain sticker-shadow group-hover:scale-110 transition">
+            </div>
+            <h3 class="text-lg font-bold text-white leading-snug">
+              An tâm đăng khoảnh khắc đẹp, không tiền hàng tháng &amp; nói không với bản crack
+            </h3>
+            <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+              Em người yêu của mình muốn upload những khoảnh khắc đẹp, chỉnh ảnh và chọn video chỉn chu lên Locket. Nhưng thay vì phải bỏ tiền duy trì hàng tháng cho Locket hoặc cài những bản crack không rõ nguồn gốc rất thiếu yên tâm về bảo mật và tài khoản, mình quyết định tự làm một phiên bản Web an toàn, minh bạch để dùng thoải mái.
+            </p>
           </div>
-          <h3 class="text-lg font-bold text-white leading-snug">
-            Đăng khoảnh khắc đẹp mà không phải tốn tiền hay dùng bản crack
-          </h3>
-          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed flex-1">
-            Em người yêu của mình muốn upload những khoảnh khắc đẹp, chỉnh ảnh/video chỉn chu hơn lên Locket. Thay vì phải đóng tiền duy trì hàng tháng cho Locket hoặc mạo hiểm cài những bản crack/mod trôi nổi ngoài mạng rất thiếu yên tâm về bảo mật và riêng tư, mình quyết định tự code một công cụ sạch sẽ để dùng an toàn hơn.
-          </p>
-          <div class="pt-2 border-t border-white/10 text-[11px] text-amber-300/90 font-semibold flex items-center gap-1.5">
+          <div class="pt-3 border-t border-white/10 text-[11px] text-rose-300 font-semibold flex items-center gap-1.5">
             <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-            <span>An tâm • Minh bạch • Không lo phần mềm độc hại</span>
+            <span>An toàn hơn hẳn bản mod / crack trôi nổi</span>
           </div>
         </article>
 
-        <!-- Reason 2 -->
-        <article class="glass-panel rounded-3xl p-6 sm:p-7 space-y-4 flex flex-col hover:border-amber-400/40 transition">
-          <div class="flex items-center justify-between">
-            <span class="w-10 h-10 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 font-extrabold text-base">02</span>
-            <span class="w-9 h-9 rounded-full bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-sky-300">
-              <i data-lucide="package-open" class="w-4 h-4"></i>
-            </span>
+        <!-- Reason 2 (locket.js) -->
+        <article class="glass-panel rounded-3xl p-6 sm:p-7 flex flex-col justify-between space-y-5 relative overflow-hidden hover:border-sky-400/40 transition">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-xs font-extrabold">Lý do #2</span>
+              <div class="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-sky-300">
+                <i data-lucide="package-open" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <h3 class="text-lg font-bold text-white leading-snug">
+              Có thư viện npm <code class="text-amber-300 font-mono">locket.js</code> làm bệ phóng
+            </h3>
+            <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+              Dự án được xây dựng trên nền tảng SDK mã nguồn mở <a href="https://github.com/hmkk69/locket.js" target="_blank" rel="noopener noreferrer" class="text-amber-400 font-bold hover:underline">locket.js</a> do tác giả <b>hmkk69</b> dày công nghiên cứu và phát triển. Thư viện tạo ra cầu nối tuyệt vời trên Node.js để hoàn thiện toàn bộ trải nghiệm Locket lên trình duyệt web.
+            </p>
           </div>
-          <h3 class="text-lg font-bold text-white leading-snug">
-            Nhờ nền tảng thư viện npm <code class="text-amber-300 font-mono">locket.js</code>
-          </h3>
-          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed flex-1">
-            Trong lúc tìm hiểu cách giao tiếp với hệ thống Locket, mình biết tới thư viện npm mã nguồn mở <a href="https://www.npmjs.com/package/locket.js" target="_blank" rel="noopener noreferrer" class="text-amber-400 font-bold hover:underline">locket.js</a> của tác giả <a href="https://github.com/hmkk69/locket.js" target="_blank" rel="noopener noreferrer" class="text-amber-400 font-semibold hover:underline">hmkk69</a>. Nhờ bộ SDK tuyệt vời này, việc biến ý tưởng thành một web app hoàn chỉnh chạy mượt mà trên Node.js trở nên khả thi và nhanh chóng hơn rất nhiều.
-          </p>
-          <div class="pt-2 border-t border-white/10 text-[11px] text-sky-300 font-semibold flex items-center gap-1.5">
-            <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
-            <span>Powered by npm package: locket.js</span>
+          <div class="pt-3 border-t border-white/10 flex flex-wrap gap-2">
+            <a href="https://www.npmjs.com/package/locket.js" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-bold hover:bg-amber-500/25 transition">
+              npm: locket.js
+            </a>
+            <a href="https://github.com/hmkk69/locket.js" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full liquid-btn text-gray-200 text-[11px] font-semibold">
+              GitHub hmkk69
+            </a>
           </div>
         </article>
 
-        <!-- Reason 3 -->
-        <article class="glass-panel rounded-3xl p-6 sm:p-7 space-y-4 flex flex-col hover:border-amber-400/40 transition">
-          <div class="flex items-center justify-between">
-            <span class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 font-extrabold text-base">03</span>
-            <span class="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-emerald-300">
-              <i data-lucide="users" class="w-4 h-4"></i>
-            </span>
+        <!-- Reason 3 (Friends Support) -->
+        <article class="glass-panel rounded-3xl p-6 sm:p-7 flex flex-col justify-between space-y-5 relative overflow-hidden hover:border-emerald-400/40 transition group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-extrabold">Lý do #3</span>
+              <img src="/images/stickers/download%20(1).png" alt="Thumbs Up Cat Sticker" class="w-12 h-12 object-contain sticker-shadow group-hover:scale-110 transition">
+            </div>
+            <h3 class="text-lg font-bold text-white leading-snug">
+              Bản thử nghiệm được bạn bè xung quanh ủng hộ nhiệt tình
+            </h3>
+            <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+              Từ một công cụ nhỏ làm để dùng riêng, khi gửi bạn bè thử thì mọi người lại thích thú, rủ nhau xài chung và gửi rất nhiều góp ý thực tế. Sự cổ vũ đó là động lực để mình trau chuốt lại giao diện, thêm đa tài khoản, presets, chat và mở rộng thành Locket Pro như hiện tại.
+            </p>
           </div>
-          <h3 class="text-lg font-bold text-white leading-snug">
-            Sản phẩm thử được bạn bè xung quanh ủng hộ nhiệt tình
-          </h3>
-          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed flex-1">
-            Ban đầu chỉ là một bản chạy thử nhỏ gọn cho mục đích cá nhân, nhưng khi chia sẻ ra thì nhận được rất nhiều sự ủng hộ, hào hứng sử dụng và góp ý chân thành từ bạn bè xung quanh. Chính điều đó đã tiếp thêm động lực để dự án được chăm chút giao diện, tính năng và mở thành mã nguồn mở cho mọi người cùng dùng.
-          </p>
-          <div class="pt-2 border-t border-white/10 text-[11px] text-emerald-300 font-semibold flex items-center gap-1.5">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            <span>Phát triển từ phản hồi thực tế của cộng đồng nhỏ</span>
+          <div class="pt-3 border-t border-white/10 text-[11px] text-emerald-300 font-semibold flex items-center gap-1.5">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            <span>Lớn lên nhờ từng góp ý chân thành</span>
           </div>
         </article>
       </div>
     </section>
 
-    <!-- Special Thanks / Credits Section -->
-    <section id="credits" class="glass-panel rounded-3xl p-7 sm:p-10 space-y-7 border border-amber-400/25 relative overflow-hidden">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
-        <div class="space-y-1">
-          <span class="text-xs uppercase tracking-widest text-rose-300 font-bold flex items-center gap-1.5">
-            <i data-lucide="heart-handshake" class="w-4 h-4"></i>
-            <span>Special Thanks</span>
-          </span>
-          <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Lời Cảm Ơn Đặc Biệt</h2>
-        </div>
-        <p class="text-xs text-gray-400 max-w-sm">
-          Locket Pro sẽ không thể đi xa đến thế nếu thiếu đi cảm hứng, sự tin tưởng và những góp ý quý báu từ mọi người.
-        </p>
+    <!-- 3. Special Thanks / Credits Section (With Dedicated Hzyy Cat Sticker!) -->
+    <section id="credits" class="space-y-8 pt-6 border-t border-white/[0.08]">
+      <div class="text-center max-w-2xl mx-auto space-y-2">
+        <span class="text-xs uppercase tracking-widest text-rose-300 font-bold">Special Thanks</span>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-white">Lời Cảm Ơn Đặc Biệt</h2>
+        <p class="text-xs sm:text-sm text-gray-400">Những con người đã truyền cảm hứng, tin dùng và đồng hành giúp Locket Pro tốt lên mỗi ngày.</p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- Hzyy -->
-        <div class="p-5 rounded-2xl bg-gradient-to-br from-rose-500/15 via-amber-500/10 to-black/40 border border-rose-400/35 space-y-2.5">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-rose-500/25 border border-rose-400/50 flex items-center justify-center text-xl shadow-lg">
-              💗
-            </div>
-            <div>
-              <h3 class="text-base font-extrabold text-white">Em bé Hzyy của anh</h3>
-              <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/40">Nguồn cảm hứng đầu tiên</span>
+      <!-- Featured Highlight Card: Em bé Hzyy của anh + cat sticker.png -->
+      <div class="glass-panel-amber rounded-[32px] p-6 sm:p-9 border border-rose-400/40 relative overflow-hidden">
+        <div class="absolute -bottom-16 -left-16 w-56 h-56 rounded-full bg-rose-500/15 blur-3xl pointer-events-none"></div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center relative">
+          <div class="md:col-span-4 flex flex-col items-center">
+            <div class="p-3 rounded-[28px] bg-gradient-to-br from-rose-500/20 to-amber-500/15 border border-rose-300/35 shadow-xl">
+              <img src="/images/stickers/cat%20sticker.png" alt="Cat Sticker cho Em bé Hzyy của anh" class="w-44 h-44 sm:w-48 sm:h-48 object-contain sticker-float sticker-shadow">
             </div>
           </div>
-          <p class="text-xs text-gray-300 leading-relaxed">
-            Cảm ơn em đã là lý do để dự án này ra đời, luôn là người đầu tiên dùng thử mọi tính năng mới và truyền cảm hứng cho từng chi tiết nhỏ trong Locket Pro.
-          </p>
+          <div class="md:col-span-8 space-y-4 text-center md:text-left">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-bold">
+              <span>💗</span>
+              <span>Người truyền cảm hứng số 1</span>
+            </div>
+            <h3 class="text-2xl sm:text-3xl font-extrabold text-white">
+              Đặc biệt cảm ơn tới <span class="text-rose-300">Em bé Hzyy của anh</span>
+            </h3>
+            <p class="text-sm text-gray-200 leading-relaxed">
+              Nếu không có mong muốn nhỏ xinh của em — thích lưu giữ và đăng thật nhiều khoảnh khắc đẹp mà lại không cần tốn tiền mua gói hay liều dùng các bản crack ngoài mạng — thì chắc chắn <strong class="text-amber-300">Locket Pro</strong> đã không bao giờ xuất hiện. Cảm ơn em bé vì đã luôn là người dùng đầu tiên, cổ vũ anh từng ngày và là lý do đẹp nhất của dự án này.
+            </p>
+          </div>
         </div>
+      </div>
 
+      <!-- Co-Contributors & Testers Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <!-- Trang Nhu Thinh -->
-        <div class="p-5 rounded-2xl bg-gradient-to-br from-amber-500/15 via-yellow-500/5 to-black/40 border border-amber-400/35 space-y-2.5">
+        <div class="glass-panel rounded-3xl p-6 space-y-3 border border-amber-400/30 hover:border-amber-400/55 transition">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/45 flex items-center justify-center text-amber-300 font-bold">
+                <i data-lucide="award" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-extrabold text-white">Trang Như Thịnh</h3>
+                <span class="text-[11px] font-bold text-amber-300">Tin dùng &amp; Góp ý cốt lõi</span>
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-300 leading-relaxed">
+            Cảm ơn <strong>Trang Như Thịnh</strong> đã nhiệt tình trải nghiệm từ những bản dựng đầu tiên, đóng góp rất nhiều góc nhìn thực tế để chỉnh sửa luồng sử dụng và tính năng trở nên mượt mà hơn.
+          </p>
+        </div>
+
+        <!-- Friends & Early Testers -->
+        <div class="glass-panel rounded-3xl p-6 space-y-3 border border-white/10 hover:border-emerald-400/40 transition">
           <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-amber-500/25 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow-lg">
-              <i data-lucide="award" class="w-5 h-5"></i>
+            <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+              <i data-lucide="heart-handshake" class="w-5 h-5"></i>
             </div>
             <div>
-              <h3 class="text-base font-extrabold text-white">Trang Như Thịnh</h3>
-              <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40">Đồng hành &amp; Góp ý cốt lõi</span>
+              <h3 class="text-base font-extrabold text-white">Bạn bè &amp; Các bạn Tester</h3>
+              <span class="text-[11px] font-bold text-emerald-300">Những người bạn đồng hành</span>
             </div>
           </div>
           <p class="text-xs text-gray-300 leading-relaxed">
-            Cảm ơn Thịnh đã tin dùng từ những ngày đầu, đóng góp nhiều ý kiến thực tế về trải nghiệm và tính năng để Locket Pro hoàn thiện hơn qua từng bản cập nhật.
+            Cảm ơn một số bạn bè xung quanh và các bạn tester khác đã tin dùng, chịu khó bắt lỗi vặt trên nhiều trình duyệt/thiết bị và góp ý nhằm cải thiện dự án hoàn thiện hơn mỗi ngày.
           </p>
         </div>
 
-        <!-- Friends & Testers -->
-        <div class="p-5 rounded-2xl bg-black/35 border border-white/10 space-y-2">
-          <div class="flex items-center gap-2.5 text-emerald-300 font-bold text-sm">
-            <i data-lucide="message-square-heart" class="w-4 h-4"></i>
-            <span>Bạn bè &amp; Các bạn Tester đầu tiên</span>
+        <!-- hmkk69 & locket.js -->
+        <div class="glass-panel rounded-3xl p-6 space-y-3 border border-white/10 hover:border-sky-400/40 transition">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300">
+              <i data-lucide="code-2" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-white">hmkk69 &amp; locket.js</h3>
+              <span class="text-[11px] font-bold text-sky-300">Open-source SDK Author</span>
+            </div>
           </div>
           <p class="text-xs text-gray-300 leading-relaxed">
-            Xin gửi lời cảm ơn chân thành tới tất cả bạn bè và những người dùng thử đã chịu khó test lỗi, phản hồi trải nghiệm trên nhiều thiết bị để hệ thống ngày càng ổn định hơn.
-          </p>
-        </div>
-
-        <!-- locket.js Author -->
-        <div class="p-5 rounded-2xl bg-black/35 border border-white/10 space-y-2">
-          <div class="flex items-center gap-2.5 text-sky-300 font-bold text-sm">
-            <i data-lucide="git-branch" class="w-4 h-4"></i>
-            <span>Tác giả hmkk69 &amp; cộng đồng locket.js</span>
-          </div>
-          <p class="text-xs text-gray-300 leading-relaxed">
-            Cảm ơn <a href="https://github.com/hmkk69/locket.js" target="_blank" rel="noopener noreferrer" class="text-amber-400 font-bold hover:underline">hmkk69</a> đã chia sẻ thư viện mã nguồn mở <code class="text-amber-300 font-mono">locket.js</code> trên npm &amp; GitHub để mọi người có nền tảng phát triển tiếp.
+            Tri ân tác giả <a href="https://github.com/hmkk69/locket.js" target="_blank" rel="noopener noreferrer" class="text-amber-400 font-bold hover:underline">hmkk69</a> đã chia sẻ công khai gói <code class="text-amber-300 font-mono">locket.js</code> trên npm — nền tảng kỹ thuật giúp kết nối API Locket sạch sẽ từ Node.js.
           </p>
         </div>
       </div>
     </section>
 
-    <!-- Open Source Commitment & Important Disclaimer -->
-    <section id="open-source-disclaimer" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- Open Source -->
-      <div class="glass-panel rounded-3xl p-6 sm:p-8 space-y-4 border border-emerald-500/30">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
-            <i data-lucide="book-open-check" class="w-5 h-5"></i>
-          </div>
-          <div>
-            <span class="text-[10px] uppercase font-bold tracking-wider text-emerald-300">Open Source &amp; Free</span>
-            <h2 class="text-xl font-extrabold text-white">Dự án mã nguồn mở 100% miễn phí</h2>
-          </div>
+    <!-- 4. Technical Architecture Section (Moved from Landing Page & Linked Back) -->
+    <section id="architecture" class="space-y-8 pt-6 border-t border-white/[0.08]">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div class="space-y-2 max-w-2xl">
+          <span class="text-xs uppercase tracking-widest text-amber-400 font-bold">Kiến Trúc &amp; Công Nghệ</span>
+          <h2 class="text-2xl sm:text-4xl font-extrabold text-white">Locket Pro hoạt động như thế nào?</h2>
+          <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+            Thay vì dùng app di động chính thức, Locket Pro đóng vai trò một Web Client độc lập giúp bạn sử dụng ngay trên PC, Laptop, MacBook hay trình duyệt di động.
+          </p>
         </div>
-        <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
-          Toàn bộ mã nguồn Web Client của <strong>Locket Pro</strong> được công khai miễn phí trên GitHub tại <a href="https://github.com/petertuananh/locket-pro" target="_blank" rel="noopener noreferrer" class="text-amber-400 font-semibold hover:underline">github.com/petertuananh/locket-pro</a>. Bất kỳ ai cũng có thể kiểm tra mã nguồn, tự triển khai trên máy chủ cá nhân hoặc đóng góp cải tiến mà không lo mã độc ẩn hay thu phí sử dụng.
-        </p>
-        <div class="pt-1 flex flex-wrap gap-2 text-[11px] text-emerald-200">
-          <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30">✓ Không thu phí hàng tháng</span>
-          <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30">✓ Công khai mã nguồn</span>
-          <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30">✓ Có thể tự Self-host</span>
+        <a href="/#comparison" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full liquid-btn text-xs font-bold text-amber-300 shrink-0 self-start md:self-auto">
+          <span>Xem bảng so sánh Mobile vs Web</span>
+          <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="glass-panel p-7 rounded-3xl space-y-4">
+          <h3 class="text-lg font-bold text-white flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-bold">01</span>
+            <span>Mô phỏng phần cứng Apple iOS &amp; SDK locket.js</span>
+          </h3>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+            Vì Locket không phát hành web app chính thức, Locket Pro giả lập thông số thiết bị iPhone (từ iPhone 13 Pro đến 15 Pro Max) kết hợp SDK <code class="text-amber-300 font-mono">locket.js</code> để giao tiếp trực tiếp qua Firebase Auth, Google Cloud Storage CDN và Firestore WebSockets.
+          </p>
+        </div>
+
+        <div class="glass-panel p-7 rounded-3xl space-y-4">
+          <h3 class="text-lg font-bold text-white flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-bold">02</span>
+            <span>Minh bạch hoàn toàn ở từng dòng mã</span>
+          </h3>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+            Khác với phần mềm crack đóng gói sẵn file thực thi khó kiểm soát, mã nguồn client Locket Pro được mở hoàn toàn trên GitHub. Người dùng có thể kiểm tra cách token được mã hóa, luồng upload media FFmpeg và tự triển khai trên máy chủ riêng.
+          </p>
         </div>
       </div>
 
-      <!-- Disclaimer -->
-      <div class="glass-panel rounded-3xl p-6 sm:p-8 space-y-4 border border-rose-500/35 bg-gradient-to-br from-rose-950/25 to-black/50">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300">
-            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
-          </div>
-          <div>
-            <span class="text-[10px] uppercase font-bold tracking-wider text-rose-300">Disclaimer • Miễn trừ trách nhiệm</span>
-            <h2 class="text-xl font-extrabold text-white">Lưu ý quan trọng khi sử dụng</h2>
-          </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="glass-panel p-5 rounded-2xl space-y-2.5">
+          <i data-lucide="cpu" class="w-5 h-5 text-amber-400"></i>
+          <h4 class="font-bold text-white text-sm">Media Pipeline FFmpeg</h4>
+          <p class="text-xs text-gray-400 leading-relaxed">Nén video H.265 chuẩn Apple HEVC &lt;6MB cùng thumbnail WebP sắc nét.</p>
         </div>
-        <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
-          <strong>Locket Pro</strong> là dự án cộng đồng độc lập phục vụ mục đích học tập, nghiên cứu và trải nghiệm cá nhân; dự án <strong>không liên kết, không được ủy quyền hay bảo trợ bởi Locket Labs, Inc.</strong>
-        </p>
-        <p class="text-xs sm:text-sm text-rose-200/95 leading-relaxed font-medium p-3.5 rounded-2xl bg-rose-500/10 border border-rose-400/25">
-          Bằng việc sử dụng dự án, bạn hiểu và tự chịu hoàn toàn trách nhiệm đối với tài khoản Locket của mình. Tác giả và dự án <strong>không chịu bất kỳ trách nhiệm nào</strong> trong trường hợp tài khoản Locket của bạn bị hệ thống phía Locket phát hiện, hạn chế tính năng, tạm khóa hoặc khóa vĩnh viễn.
-        </p>
+        <div class="glass-panel p-5 rounded-2xl space-y-2.5">
+          <i data-lucide="key" class="w-5 h-5 text-amber-400"></i>
+          <h4 class="font-bold text-white text-sm">Firebase Auto Refresh</h4>
+          <p class="text-xs text-gray-400 leading-relaxed">Tự động làm mới phiên Locket ngầm giúp đăng tải ổn định không gián đoạn.</p>
+        </div>
+        <div class="glass-panel p-5 rounded-2xl space-y-2.5">
+          <i data-lucide="shield" class="w-5 h-5 text-amber-400"></i>
+          <h4 class="font-bold text-white text-sm">Google OAuth &amp; JWT</h4>
+          <p class="text-xs text-gray-400 leading-relaxed">Phân tách dữ liệu từng người dùng với session JWT và lớp bảo vệ cookie an toàn.</p>
+        </div>
+        <div class="glass-panel p-5 rounded-2xl space-y-2.5">
+          <i data-lucide="layers" class="w-5 h-5 text-amber-400"></i>
+          <h4 class="font-bold text-white text-sm">Đa tài khoản PostgreSQL</h4>
+          <p class="text-xs text-gray-400 leading-relaxed">Lưu trữ độc lập nhiều tài khoản Locket, chuyển đổi nhanh chỉ trong 1 giây.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Open Source Commitment & Disclaimer (With Reading Dog Sticker!) -->
+    <section id="open-source-disclaimer" class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-6 border-t border-white/[0.08]">
+      <!-- Open Source -->
+      <div class="lg:col-span-5 glass-panel rounded-3xl p-6 sm:p-8 space-y-4 border border-emerald-500/30 flex flex-col justify-between">
+        <div class="space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+              <i data-lucide="book-open-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="text-[10px] uppercase font-bold tracking-wider text-emerald-300">Open Source &amp; Free</span>
+              <h2 class="text-xl font-extrabold text-white">Mã nguồn mở 100% miễn phí</h2>
+            </div>
+          </div>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+            Dự án công khai miễn phí trên GitHub tại <a href="https://github.com/petertuananh/locket-pro" target="_blank" rel="noopener noreferrer" class="text-amber-400 font-semibold hover:underline">github.com/petertuananh/locket-pro</a>. Mọi người có thể đọc code để yên tâm hơn thay cho bản crack, đóng góp tính năng hoặc tự host cho nhóm bạn bè dùng riêng.
+          </p>
+        </div>
+        <div class="pt-3 flex flex-wrap gap-2 text-[11px] text-emerald-200">
+          <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30">✓ Miễn phí vĩnh viễn</span>
+          <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30">✓ Không thu phí ẩn</span>
+          <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30">✓ Tự do Self-host</span>
+        </div>
+      </div>
+
+      <!-- Disclaimer with Careful-Reader Sticker -->
+      <div class="lg:col-span-7 glass-panel rounded-3xl p-6 sm:p-8 border border-rose-500/35 bg-gradient-to-br from-rose-950/25 to-black/50 flex flex-col sm:flex-row items-center gap-6">
+        <div class="shrink-0 flex flex-col items-center">
+          <img src="/images/stickers/download%20(7).png" alt="Đọc kỹ miễn trừ trách nhiệm" class="w-32 h-32 sm:w-36 sm:h-36 object-contain sticker-shadow rounded-2xl">
+          <span class="text-[10px] text-rose-300/90 font-semibold mt-1">Đọc kỹ trước khi dùng nha!</span>
+        </div>
+        <div class="space-y-3 text-center sm:text-left">
+          <div class="inline-flex items-center gap-2 text-rose-300 text-xs font-extrabold uppercase tracking-wider">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+            <span>Miễn trừ trách nhiệm (Disclaimer)</span>
+          </div>
+          <h2 class="text-xl font-extrabold text-white">Không chịu trách nhiệm nếu bị phát hiện hay khóa nick Locket</h2>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+            <strong>Locket Pro</strong> là dự án mã nguồn mở độc lập, không liên kết hay được ủy quyền bởi Locket Labs, Inc. Việc kết nối tài khoản thông qua client bên thứ ba luôn tiềm ẩn rủi ro thay đổi chính sách từ nền tảng gốc.
+          </p>
+          <p class="text-xs text-rose-200/95 leading-relaxed font-semibold p-3 rounded-2xl bg-rose-500/10 border border-rose-400/25">
+            Bạn tự cân nhắc và tự chịu trách nhiệm khi sử dụng. Tác giả &amp; dự án <strong>không chịu bất kỳ trách nhiệm nào</strong> nếu tài khoản Locket của bạn bị hệ thống phát hiện, hạn chế tính năng, tạm khóa hoặc khóa vĩnh viễn.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Connected Flow CTA Strip Back to Landing & App -->
+    <section class="glass-panel rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 border border-white/10">
+      <div class="space-y-1 text-center md:text-left">
+        <h3 class="text-lg sm:text-xl font-extrabold text-white">Muốn khám phá đầy đủ tính năng hoặc cài thêm app điện thoại?</h3>
+        <p class="text-xs text-gray-400">Xem 158 presets, hướng dẫn cài app Locket chính thức hoặc vào ngay trình duyệt Web App.</p>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-3 shrink-0">
+        <a href="/#features" class="px-4 py-2.5 rounded-full liquid-btn text-xs font-semibold text-gray-200">Tính năng chính</a>
+        <a href="/#download-official" class="px-4 py-2.5 rounded-full liquid-btn text-xs font-semibold text-gray-200">Tải App chính thức</a>
+        <a href="/app" class="px-5 py-2.5 rounded-full btn-locket text-xs font-bold flex items-center gap-1.5">
+          <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+          <span>Mở Locket App</span>
+        </a>
       </div>
     </section>
 
@@ -295,16 +451,17 @@
 
   <!-- Footer -->
   <footer class="border-t border-white/[0.08] py-10 bg-obsidian-900/90 text-xs text-gray-400 relative z-10">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
       <div class="flex items-center gap-2.5">
-        <img src="/images/locket.webp" alt="Locket Pro" class="w-7 h-7 rounded-xl object-cover">
+        <img src="/images/locket.webp" alt="Locket Pro" class="w-7 h-7 rounded-xl object-cover shadow">
         <span class="text-gray-300">Phát triển bởi <a href="https://github.com/petertuananh" target="_blank" rel="noopener noreferrer" class="text-amber-400 font-bold hover:underline">Peter 💗 Hzyy</a></span>
       </div>
       <div class="flex flex-wrap items-center gap-5 text-[11px]">
         <a href="/" class="hover:text-amber-400 transition">Trang chủ</a>
+        <a href="/#features" class="hover:text-amber-400 transition">Tính năng</a>
+        <a href="/#comparison" class="hover:text-amber-400 transition">So sánh</a>
         <a href="/app" class="hover:text-amber-400 transition">Mở Locket App</a>
-        <a href="https://github.com/petertuananh/locket-pro" target="_blank" rel="noopener noreferrer" class="hover:text-amber-400 transition">GitHub Open Source</a>
-        <a href="https://www.npmjs.com/package/locket.js" target="_blank" rel="noopener noreferrer" class="hover:text-amber-400 transition">locket.js SDK</a>
+        <a href="https://github.com/petertuananh/locket-pro" target="_blank" rel="noopener noreferrer" class="hover:text-amber-400 transition">GitHub</a>
       </div>
     </div>
   </footer>
@@ -326,6 +483,9 @@
         const wrap = document.getElementById('about-header-auth');
         if (wrap) {
           wrap.innerHTML = `
+            <a href="/" class="hidden sm:inline-flex px-3.5 py-2 rounded-full liquid-btn text-xs font-semibold text-gray-200 hover:text-white">
+              Trang chủ
+            </a>
             <a href="/app" class="px-4 py-2 rounded-full text-xs font-bold btn-locket flex items-center gap-1.5 shadow-lg">
               <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
               <span>Mở Locket App</span>
