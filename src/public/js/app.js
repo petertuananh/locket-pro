@@ -2220,6 +2220,10 @@ function initCameraEffectsSheetGestures() {
     let activeTouchId = null;
     let activeTileBtn = null;
 
+    const clearAnyTextSelection = () => {
+      try { window.getSelection?.()?.removeAllRanges?.(); } catch (_) {}
+    };
+
     const detachActiveTileListeners = () => {
       if (!activeTileBtn) return;
       activeTileBtn.removeEventListener('touchend', onTouchRelease);
@@ -2228,6 +2232,8 @@ function initCameraEffectsSheetGestures() {
     };
 
     const enterHoldPeek = (tileBtn) => {
+      clearAnyTextSelection();
+      document.body.classList.add('filter-hold-peeking');
       const sheet = document.getElementById('webcam-effects-sheet');
       const backdrop = document.getElementById('webcam-effects-backdrop');
       const peekBadge = document.getElementById('webcam-filter-peek-badge');
@@ -2250,6 +2256,7 @@ function initCameraEffectsSheetGestures() {
       if (backdrop) backdrop.classList.add('opacity-0', 'pointer-events-none');
       if (peekLabel) peekLabel.textContent = `Đang xem thử: ${label} • Thả tay để quay lại`;
       if (peekBadge) peekBadge.classList.remove('hidden');
+      clearAnyTextSelection();
       try { navigator.vibrate?.(15); } catch (_) {}
     };
 
@@ -2259,6 +2266,8 @@ function initCameraEffectsSheetGestures() {
         holdTimer = null;
       }
       detachActiveTileListeners();
+      document.body.classList.remove('filter-hold-peeking');
+      clearAnyTextSelection();
       activeHoldMode = null;
       activeTouchId = null;
 
@@ -2295,6 +2304,8 @@ function initCameraEffectsSheetGestures() {
       if (!tileBtn || !isFilterDrawerOpen) return;
       if (holdTimer) clearTimeout(holdTimer);
       detachActiveTileListeners();
+      clearAnyTextSelection();
+      document.body.classList.add('filter-hold-peeking');
 
       activeHoldMode = mode;
       activeTouchId = touchId;
@@ -2314,6 +2325,16 @@ function initCameraEffectsSheetGestures() {
         }
       }, 220);
     };
+
+    document.addEventListener('selectstart', (e) => {
+      if (
+        isFilterHoldPeeking ||
+        document.body.classList.contains('filter-hold-peeking') ||
+        e.target?.closest?.('#webcam-effects-sheet, #webcam-filter-peek-badge, .webcam-filter-tile')
+      ) {
+        e.preventDefault();
+      }
+    });
 
     panel.addEventListener('contextmenu', (e) => {
       if (e.target?.closest('.webcam-filter-tile') || isFilterHoldPeeking) {
@@ -2345,6 +2366,7 @@ function initCameraEffectsSheetGestures() {
         clearTimeout(holdTimer);
         holdTimer = null;
         detachActiveTileListeners();
+        document.body.classList.remove('filter-hold-peeking');
         activeHoldMode = null;
         activeTouchId = null;
       }

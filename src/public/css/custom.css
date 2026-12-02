@@ -899,12 +899,39 @@ html.light .fixed.inset-0.z-50 {
 
 
 
-/* Prevent iOS Safari / Android Chrome long-press callout & text selection on filter tiles */
+/* Prevent iOS Safari / Android Chrome long-press callout & blue text selection on camera controls & effects sheet */
+#webcam-effects-sheet,
+#webcam-effects-sheet *:not(input):not(textarea),
+#webcam-filter-peek-badge,
+#webcam-filter-peek-badge *,
+#webcam-zone button,
+#webcam-zone button *,
+#webcam-transform-bar,
+#webcam-transform-bar *,
+#webcam-live-controls,
+#webcam-live-controls *,
+#mobile-bottom-nav,
+#mobile-bottom-nav *,
 .webcam-filter-tile,
-.webcam-filter-tile * {
+.webcam-filter-tile *,
+body.filter-hold-peeking,
+body.filter-hold-peeking *:not(input):not(textarea) {
   -webkit-touch-callout: none !important;
   -webkit-user-select: none !important;
+  -moz-user-select: none !important;
   user-select: none !important;
-  -webkit-tap-highlight-color: transparent;
+  -webkit-user-drag: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+#webcam-effects-sheet *::selection,
+.webcam-filter-tile *::selection,
+body.filter-hold-peeking *::selection {
+  background: transparent !important;
+  color: inherit !important;
+}
+
+.webcam-filter-tile,
+.webcam-filter-tile * {
   touch-action: pan-y;
 }
