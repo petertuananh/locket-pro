@@ -449,19 +449,58 @@
 
   </main>
 
-  <!-- Footer -->
-  <footer class="border-t border-white/[0.08] py-10 bg-obsidian-900/90 text-xs text-gray-400 relative z-10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <div class="flex items-center gap-2.5">
-        <img src="/images/locket.webp" alt="Locket Pro" class="w-7 h-7 rounded-xl object-cover shadow">
-        <span class="text-gray-300">Phát triển bởi <a href="https://github.com/petertuananh" target="_blank" rel="noopener noreferrer" class="text-amber-400 font-bold hover:underline">Peter 💗 Hzyy</a></span>
+  <!-- Enterprise & Developer Footer -->
+  <footer class="border-t border-white/[0.08] py-12 bg-obsidian-900/90 text-xs text-gray-400 relative z-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <!-- Col 1: Developer -->
+        <div class="space-y-3">
+          <div class="flex items-center gap-2.5">
+            <img src="/images/locket.webp" alt="Locket Pro" class="w-8 h-8 rounded-xl object-cover shadow">
+            <span class="font-brand text-2xl text-amber-400 leading-none">Locket Pro</span>
+          </div>
+          <p class="text-gray-400 leading-relaxed text-xs">
+            Dự án Locket Camera Web Client mã nguồn mở miễn phí, minh bạch và thân thiện.
+          </p>
+          <p class="text-gray-200">
+            Phát triển bởi <a href="https://github.com/petertuananh" target="_blank" rel="noopener noreferrer" class="text-amber-400 font-bold hover:underline">Peter 💗 Hzyy</a>
+          </p>
+        </div>
+
+        <!-- Col 2 & 3: Operator Info -->
+        <div class="space-y-3 lg:col-span-2">
+          <h4 class="text-white font-bold text-sm uppercase tracking-wider flex items-center gap-2">
+            <i data-lucide="building" class="w-4 h-4 text-amber-400"></i>
+            <span>Đơn vị duy trì và vận hành</span>
+          </h4>
+          <p class="text-white font-semibold text-sm">CÔNG TY TNHH GIẢI PHÁP SỐ SOFTLAB</p>
+          <ul class="space-y-1.5 text-gray-400 text-xs">
+            <li><strong class="text-gray-300">MST:</strong> <span class="font-mono text-amber-400/90 font-bold">3604049476</span></li>
+            <li><strong class="text-gray-300">Địa chỉ:</strong> 59 Đặng Đại Độ, Phường Trấn Biên, Thành phố Đồng Nai</li>
+            <li><strong class="text-gray-300">SĐT:</strong> <a href="tel:0845656869" class="hover:text-amber-400 font-mono">0845656869</a> - <a href="tel:0888866548" class="hover:text-amber-400 font-mono">0888866548</a></li>
+            <li><strong class="text-gray-300">Email:</strong> <a href="mailto:contact@softlab.vn" class="text-amber-400 hover:underline">contact@softlab.vn</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 4: Navigation -->
+        <div class="space-y-3">
+          <h4 class="text-white font-bold text-sm uppercase tracking-wider flex items-center gap-2">
+            <i data-lucide="compass" class="w-4 h-4 text-amber-400"></i>
+            <span>Liên kết nhanh</span>
+          </h4>
+          <div class="flex flex-col gap-2 text-xs">
+            <a href="/" class="hover:text-amber-400 transition">Trang chủ</a>
+            <a href="/#features" class="hover:text-amber-400 transition">Tính năng nổi bật</a>
+            <a href="/#comparison" class="hover:text-amber-400 transition">So sánh Mobile vs Web</a>
+            <a href="/app" class="hover:text-amber-400 transition">Mở Locket App</a>
+            <a href="https://github.com/petertuananh/locket-pro" target="_blank" rel="noopener noreferrer" class="hover:text-amber-400 transition">GitHub Open Source</a>
+          </div>
+        </div>
       </div>
-      <div class="flex flex-wrap items-center gap-5 text-[11px]">
-        <a href="/" class="hover:text-amber-400 transition">Trang chủ</a>
-        <a href="/#features" class="hover:text-amber-400 transition">Tính năng</a>
-        <a href="/#comparison" class="hover:text-amber-400 transition">So sánh</a>
-        <a href="/app" class="hover:text-amber-400 transition">Mở Locket App</a>
-        <a href="https://github.com/petertuananh/locket-pro" target="_blank" rel="noopener noreferrer" class="hover:text-amber-400 transition">GitHub</a>
+
+      <div class="pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-gray-500">
+        <p>© 2026 CÔNG TY TNHH GIẢI PHÁP SỐ SOFTLAB. All rights reserved.</p>
+        <p>SDK nền tảng: <a href="https://github.com/hmkk69/locket.js" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:underline font-semibold">locket.js</a></p>
       </div>
     </div>
   </footer>
