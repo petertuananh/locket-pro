@@ -896,7 +896,7 @@ router.get('/:momentUid/views', requireAuth, async (req, res) => {
       ...rawReactions.map(r => (typeof r === 'string' ? r : (r?.sender || r?.user || r?.user_uid))).filter(Boolean)
     ]));
 
-    const profileMap = await enrichUserProfiles(client, uidsToEnrich);
+    const profileMap = await enrichUserProfiles(targetClient, uidsToEnrich);
 
     const enrichedViewers = rawViewers.map(v => {
       const uid = typeof v === 'string' ? v : (v?.user_uid || v?.user || v?.uid || '');

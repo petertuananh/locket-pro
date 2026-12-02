@@ -6260,6 +6260,17 @@ function openRepliedMomentImage(imageUrl, momentId) {
   if (capEl) capEl.textContent = 'Hình ảnh được trích dẫn từ cuộc trò chuyện Locket.';
   if (typeEl) typeEl.textContent = 'Ảnh Locket (WebP)';
 
+  const btnViews = document.getElementById('btn-mdetail-views');
+  if (btnViews) {
+    btnViews.classList.toggle('hidden', !momentId);
+    btnViews.onclick = momentId ? () => viewMomentViews(momentId, activePeerUid || '') : null;
+  }
+  const btnDelete = document.getElementById('btn-mdetail-delete');
+  if (btnDelete) {
+    btnDelete.classList.add('hidden');
+    btnDelete.onclick = null;
+  }
+
   modal.classList.remove('hidden');
   modal.classList.add('flex');
   lucide.createIcons();
@@ -6940,6 +6951,7 @@ function openMomentDetailLightbox(momentId) {
   if (timeEl) timeEl.textContent = formatExactDateTime(m.date);
   if (capEl) capEl.textContent = m.caption || 'Không có chú thích';
   if (btnViews) {
+    btnViews.classList.remove('hidden');
     btnViews.onclick = () => viewMomentViews(m.id || m.canonical_uid || m.moment_uid, m.user || m.user_uid || m.author_uid);
   }
 
