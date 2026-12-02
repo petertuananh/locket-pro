@@ -34,3 +34,6 @@ prisma/dev.db-journal
 # Keep gitignore and package
 !package.json
 !package-lock.json
+
+# Private local add-ons
+backoffice/
