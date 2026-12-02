@@ -152,35 +152,32 @@
       <!-- Brand Logo -->
       <a href="/app" class="flex items-center gap-2 group shrink-0">
         <img src="/images/locket.webp" alt="Locket Pro" class="w-9 h-9 rounded-2xl shadow-md shadow-amber-500/25 ring-1 ring-white/30 group-hover:scale-105 transition-transform duration-200 object-cover">
-        <div class="flex items-center gap-1.5">
-          <span class="font-brand text-xl sm:text-2xl text-amber-400 tracking-wide leading-none drop-shadow">Locket Pro</span>
-          <span class="hidden 2xl:inline-block text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 backdrop-blur-md">iOS 26 Glass</span>
-        </div>
+        <span class="font-brand text-xl sm:text-2xl text-amber-400 tracking-wide leading-none drop-shadow">Locket Pro</span>
       </a>
 
       <!-- Navigation Tabs (Desktop - Liquid Glass Segmented Bar) -->
-      <nav id="desktop-nav-tabs" class="hidden md:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full liquid-segment min-w-0">
-        <button onclick="switchTab('post')" id="tab-btn-post" class="nav-tab px-2.5 lg:px-3 xl:px-4 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap liquid-text-active">
+      <nav id="desktop-nav-tabs" class="hidden md:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full liquid-segment shrink-0">
+        <button onclick="switchTab('post')" id="tab-btn-post" class="nav-tab px-2.5 xl:px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap liquid-text-active">
           <i data-lucide="camera" class="w-4 h-4"></i>
           <span>Camera</span>
         </button>
 
-        <button onclick="switchTab('feed')" id="tab-btn-feed" class="nav-tab px-2.5 lg:px-3 xl:px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('feed')" id="tab-btn-feed" class="nav-tab px-2.5 xl:px-3.5 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="newspaper" class="w-4 h-4 text-amber-400"></i>
           <span>Bảng tin</span>
         </button>
 
-        <button onclick="switchTab('friends')" id="tab-btn-friends" class="nav-tab px-2.5 lg:px-3 xl:px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('friends')" id="tab-btn-friends" class="nav-tab px-2.5 xl:px-3.5 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
           <span>Bạn bè</span>
         </button>
 
-        <button onclick="switchTab('chat')" id="tab-btn-chat" class="nav-tab px-2.5 lg:px-3 xl:px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('chat')" id="tab-btn-chat" class="nav-tab px-2.5 xl:px-3.5 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i>
           <span>Trò chuyện</span>
         </button>
 
-        <button onclick="switchTab('profile')" id="tab-btn-profile" class="nav-tab px-2.5 lg:px-3 xl:px-4 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="switchTab('profile')" id="tab-btn-profile" class="nav-tab px-2.5 xl:px-3.5 py-1.5 rounded-full text-xs font-semibold text-gray-300 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="sliders" class="w-4 h-4 text-amber-400"></i>
           <span>Cài đặt</span>
         </button>
@@ -192,8 +189,8 @@
         <div onclick="openAccountModal()" class="cursor-pointer px-2 sm:px-2.5 py-1.5 rounded-full liquid-btn hover:border-amber-400/50 transition flex items-center gap-2 group">
           <img id="header-account-avatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='1.5'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'%3E%3C/path%3E%3Ccircle cx='12' cy='7' r='4'%3E%3C/circle%3E%3C/svg%3E" alt="Avatar" class="w-7 h-7 rounded-full object-cover ring-1 ring-amber-400/50 bg-white/5 shrink-0">
           <div class="text-left hidden sm:block md:hidden lg:block">
-            <p id="header-account-name" class="text-xs font-bold text-gray-100 group-hover:text-white leading-tight truncate max-w-[92px] xl:max-w-[118px]">Chưa kết nối Locket</p>
-            <p id="header-account-username" class="text-[10px] text-gray-400 leading-tight truncate max-w-[92px] xl:max-w-[118px]">Nhấn để thêm nick</p>
+            <p id="header-account-name" class="text-xs font-bold text-gray-100 group-hover:text-white leading-tight truncate max-w-[88px] xl:max-w-[110px]">Chưa kết nối Locket</p>
+            <p id="header-account-username" class="text-[10px] text-gray-400 leading-tight truncate max-w-[88px] xl:max-w-[110px]">Nhấn để thêm nick</p>
           </div>
           <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-300 group-hover:text-amber-300 transition hidden sm:block shrink-0"></i>
         </div>
