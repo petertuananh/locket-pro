@@ -2758,7 +2758,7 @@ function renderWebglFxFrame(video) {
   gl.uniform1f(eng.uFlipH, getEffectiveFlipH() ? 1.0 : 0.0);
   gl.uniform1f(eng.uFlipV, camFlipV ? 1.0 : 0.0);
   gl.uniform1f(eng.uRotateRad, (camRotate * Math.PI) / 180);
-  gl.uniform1f(eng.uScale, Math.max(1, digitalScale));
+  gl.uniform1f(eng.uScale, Math.max(1, digitalScale) * streamPillarboxScale);
   gl.uniform1f(eng.uTexAspect, vw / Math.max(1, vh));
 
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -3932,6 +3932,10 @@ let isStartingWebcam = false;
 let hwZoomTimer = null;
 let lastAppliedHwZoom = null;
 let focusRingTimeout = null;
+let streamPillarboxScale = 1;
+let activeStreamScanToken = 0;
+let pillarboxScanCanvas = null;
+let webcamVideoLayoutBound = false;
 const cameraCapabilitiesState = {
   minHwZoom: 1,
   maxHwZoom: 1,
@@ -4108,12 +4112,160 @@ function showFocusRingAt(relX, relY) {
   }, 900);
 }
 
+function syncWebcamVideoLayout(video) {
+  if (!video) return { widthPct: 100, heightPct: 100 };
+  const viewfinder = document.getElementById('webcam-viewfinder');
+  const vw = video.videoWidth || 0;
+  const vh = video.videoHeight || 0;
+  const cw = viewfinder?.clientWidth || 0;
+  const ch = viewfinder?.clientHeight || 0;
+
+  if (!vw || !vh || !cw || !ch) {
+    video.style.width = '100%';
+    video.style.height = '100%';
+    video.style.maxWidth = 'none';
+    video.style.maxHeight = 'none';
+    return { widthPct: 100, heightPct: 100 };
+  }
+
+  // Tính kích thước vật lý của thẻ <video> sao cho đúng tỷ lệ khung hình thật và luôn phủ kín 100% khung ngắm,
+  // khắc phục lỗi WebKit/iOS Safari đôi khi bỏ qua object-fit: cover khi đổi độ phân giải hoặc gắn transform.
+  const isQuarterTurn = (camRotate % 180 !== 0);
+  const k = isQuarterTurn ? Math.max(cw / vh, ch / vw) : Math.max(cw / vw, ch / vh);
+  const widthPct = ((vw * k) / cw) * 100;
+  const heightPct = ((vh * k) / ch) * 100;
+
+  video.style.width = `${widthPct.toFixed(3)}%`;
+  video.style.height = `${heightPct.toFixed(3)}%`;
+  video.style.maxWidth = 'none';
+  video.style.maxHeight = 'none';
+  return { widthPct, heightPct };
+}
+
+function detectAndFixStreamPillarbox(video, token) {
+  if (!video || token !== activeStreamScanToken || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+  try {
+    const W = 64;
+    const H = 36;
+    if (!pillarboxScanCanvas) {
+      pillarboxScanCanvas = document.createElement('canvas');
+      pillarboxScanCanvas.width = W;
+      pillarboxScanCanvas.height = H;
+    }
+    const ctx = pillarboxScanCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, W, H);
+    const data = ctx.getImageData(0, 0, W, H).data;
+
+    // Kiểm tra vùng giữa có sáng thực sự (tránh phóng đại nhầm khi đang quay trong phòng tối)
+    let maxCenterLum = 0;
+    for (let y = 8; y < 28; y++) {
+      for (let x = 22; x < 42; x++) {
+        const idx = (y * W + x) * 4;
+        const lum = (data[idx] * 299 + data[idx + 1] * 587 + data[idx + 2] * 114) / 1000;
+        if (lum > maxCenterLum) maxCenterLum = lum;
+      }
+    }
+    if (maxCenterLum < 26) return;
+
+    const isColBlack = (x) => {
+      let sum = 0;
+      let max = 0;
+      const rows = H - 4;
+      for (let y = 2; y < H - 2; y++) {
+        const idx = (y * W + x) * 4;
+        const lum = (data[idx] * 299 + data[idx + 1] * 587 + data[idx + 2] * 114) / 1000;
+        sum += lum;
+        if (lum > max) max = lum;
+      }
+      return (sum / rows) <= 4 && max <= 9;
+    };
+
+    const isRowBlack = (y) => {
+      let sum = 0;
+      let max = 0;
+      const cols = W - 6;
+      for (let x = 3; x < W - 3; x++) {
+        const idx = (y * W + x) * 4;
+        const lum = (data[idx] * 299 + data[idx + 1] * 587 + data[idx + 2] * 114) / 1000;
+        sum += lum;
+        if (lum > max) max = lum;
+      }
+      return (sum / cols) <= 4 && max <= 9;
+    };
+
+    let leftBlack = 0;
+    while (leftBlack < 22 && isColBlack(leftBlack)) leftBlack++;
+    let rightBlack = 0;
+    while (rightBlack < 22 && isColBlack(W - 1 - rightBlack)) rightBlack++;
+
+    let topBlack = 0;
+    while (topBlack < 12 && isRowBlack(topBlack)) topBlack++;
+    let bottomBlack = 0;
+    while (bottomBlack < 12 && isRowBlack(H - 1 - bottomBlack)) bottomBlack++;
+
+    const { widthPct, heightPct } = syncWebcamVideoLayout(video);
+    const visibleFracX = Math.min(1, 100 / Math.max(100, widthPct));
+    const visibleFracY = Math.min(1, 100 / Math.max(100, heightPct));
+    const hiddenMarginX = (1 - visibleFracX) / 2;
+    const hiddenMarginY = (1 - visibleFracY) / 2;
+
+    let nextScale = 1;
+    if (leftBlack >= 3 && rightBlack >= 3 && Math.abs(leftBlack - rightBlack) <= 3) {
+      const leftFrac = leftBlack / W;
+      const rightFrac = rightBlack / W;
+      if (leftFrac > hiddenMarginX + 0.02 || rightFrac > hiddenMarginX + 0.02) {
+        const activeFracX = Math.max(0.25, 1 - leftFrac - rightFrac);
+        nextScale = Math.max(nextScale, (visibleFracX * 1.03) / activeFracX);
+      }
+    }
+    if (topBlack >= 2 && bottomBlack >= 2 && Math.abs(topBlack - bottomBlack) <= 2) {
+      const topFrac = topBlack / H;
+      const bottomFrac = bottomBlack / H;
+      if (topFrac > hiddenMarginY + 0.02 || bottomFrac > hiddenMarginY + 0.02) {
+        const activeFracY = Math.max(0.25, 1 - topFrac - bottomFrac);
+        nextScale = Math.max(nextScale, (visibleFracY * 1.03) / activeFracY);
+      }
+    }
+
+    const clampedScale = Math.min(2.2, Math.max(1, nextScale));
+    if (Math.abs(clampedScale - streamPillarboxScale) > 0.02) {
+      streamPillarboxScale = clampedScale;
+      applyWebcamVideoTransform(false);
+    }
+  } catch (_) {}
+}
+
+function bindWebcamVideoLayoutListeners(video) {
+  if (!video || webcamVideoLayoutBound) return;
+  webcamVideoLayoutBound = true;
+  const refreshLayout = () => applyWebcamVideoTransform(false);
+  video.addEventListener('loadedmetadata', refreshLayout);
+  video.addEventListener('resize', refreshLayout);
+  video.addEventListener('loadeddata', () => {
+    refreshLayout();
+    detectAndFixStreamPillarbox(video, activeStreamScanToken);
+  });
+  video.addEventListener('playing', () => {
+    refreshLayout();
+    const token = activeStreamScanToken;
+    detectAndFixStreamPillarbox(video, token);
+    setTimeout(() => detectAndFixStreamPillarbox(video, token), 350);
+    setTimeout(() => detectAndFixStreamPillarbox(video, token), 900);
+  });
+  window.addEventListener('resize', refreshLayout);
+  window.addEventListener('orientationchange', () => setTimeout(refreshLayout, 120));
+}
+
 async function startWebcam(overrideDeviceId = null) {
   if (isStartingWebcam) return;
   isStartingWebcam = true;
   stopWebcam();
+  streamPillarboxScale = 1;
+  activeStreamScanToken++;
   lastAppliedHwZoom = null;
   const video = document.getElementById('webcam-video');
+  bindWebcamVideoLayoutListeners(video);
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     isStartingWebcam = false;
@@ -4128,22 +4280,23 @@ async function startWebcam(overrideDeviceId = null) {
     video.volume = 0;
   }
 
-  // Yêu cầu độ phân giải gốc Full-HD / 4:3 sắc nét thay vì ép 1080x1080 dễ bị trình duyệt hạ xuống 480p mờ
+  // Chọn tỷ lệ ưu tiên theo hướng màn hình (dọc trên mobile dùng 3:4 toàn cảm biến, ngang dùng Full-HD) để tránh đen viền 2 bên
+  const isPortraitViewport = window.innerHeight > window.innerWidth;
   const targetSource = overrideDeviceId
     ? { deviceId: { exact: overrideDeviceId } }
     : { facingMode: currentFacingMode };
 
   const hdConstraints = {
     ...targetSource,
-    width: { ideal: 1920, min: 720 },
-    height: { ideal: 1080, min: 720 },
+    width: isPortraitViewport ? { ideal: 1080, min: 720 } : { ideal: 1920, min: 720 },
+    height: isPortraitViewport ? { ideal: 1440, min: 720 } : { ideal: 1080, min: 720 },
     frameRate: { ideal: 30, max: 60 }
   };
 
   const fallbackVideoConstraints = {
     ...targetSource,
-    width: { ideal: 1920 },
-    height: { ideal: 1080 }
+    width: isPortraitViewport ? { ideal: 1080 } : { ideal: 1920 },
+    height: isPortraitViewport ? { ideal: 1440 } : { ideal: 1080 }
   };
 
   // Cấu hình âm thanh nâng cao sẵn sàng cho QuickTake (giữ track audio tắt cho đến khi quay)
@@ -4228,8 +4381,10 @@ function applyWebcamVideoTransform(withTransition = true) {
     scheduleApplyHardwareZoom(hwZoom);
   }
   if (video) {
+    syncWebcamVideoLayout(video);
+    const effectiveScale = digitalScale * streamPillarboxScale;
     video.style.transitionDuration = withTransition ? '150ms' : '0ms';
-    video.style.transform = `scale(${digitalScale}) rotate(${camRotate}deg) scale(${sx}, ${sy})`;
+    video.style.transform = `translate(-50%, -50%) scale(${effectiveScale}) rotate(${camRotate}deg) scale(${sx}, ${sy})`;
   }
 
   const btnFlipH = document.getElementById('btn-cam-flip-h');
@@ -4561,6 +4716,8 @@ function stopWebcam() {
     focusRingTimeout = null;
   }
   lastAppliedHwZoom = null;
+  streamPillarboxScale = 1;
+  activeStreamScanToken++;
   if (recordingCanvasAnimId) {
     cancelAnimationFrame(recordingCanvasAnimId);
     recordingCanvasAnimId = null;
@@ -4603,7 +4760,7 @@ function drawTransformedSquareFrame(ctx, video, size) {
     const srcX = (vw - baseCrop) / 2;
     const srcY = (vh - baseCrop) / 2;
     const { digitalScale } = getCameraZoomBreakdown();
-    const safeScale = Math.max(1, digitalScale);
+    const safeScale = Math.max(1, digitalScale) * streamPillarboxScale;
     const colorMeta = getColorFilterMeta(activeColorFilter);
 
     ctx.save();

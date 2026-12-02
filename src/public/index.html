@@ -361,7 +361,7 @@
             </div>
 
             <!-- Center Crystal-Clear Locket Viewfinder -->
-            <div id="webcam-viewfinder" class="relative w-full max-w-[min(92vw,440px)] lg:max-w-[420px] aspect-square mx-auto rounded-[40px] sm:rounded-[42px] overflow-hidden bg-black border-2 border-white/25 shadow-[0_28px_72px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.3)] select-none" style="touch-action: pan-y;">
+            <div id="webcam-viewfinder" class="relative isolate w-full max-w-[min(92vw,440px)] lg:max-w-[420px] aspect-square mx-auto rounded-[40px] sm:rounded-[42px] overflow-hidden bg-black border-2 border-white/25 shadow-[0_28px_72px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.3)] select-none" style="touch-action: pan-y;">
               <!-- Shutter flash overlay -->
               <div id="webcam-flash-overlay" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-30"></div>
 
@@ -397,7 +397,7 @@
               </button>
 
               <!-- Live Camera Video (Phải luôn có muted để tránh vòng lặp vọng âm mic - loa) -->
-              <video id="webcam-video" autoplay playsinline muted class="block w-full h-full object-cover transition-transform duration-150"></video>
+              <video id="webcam-video" autoplay playsinline muted class="block absolute left-1/2 top-1/2 z-[1] w-full h-full object-cover transition-transform duration-150" style="max-width: none; max-height: none; transform: translate(-50%, -50%);"></video>
               <canvas id="webcam-fx-canvas" width="720" height="720" class="hidden pointer-events-none absolute inset-0 w-full h-full z-[7]"></canvas>
               <canvas id="webcam-ar-canvas" width="720" height="720" class="hidden pointer-events-none absolute inset-0 w-full h-full z-[8]"></canvas>
               <canvas id="webcam-canvas" class="hidden"></canvas>
