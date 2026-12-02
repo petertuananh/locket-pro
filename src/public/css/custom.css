@@ -776,6 +776,27 @@ html.light .bg-obsidian-800\/90 {
   border-color: rgba(15, 23, 42, 0.10) !important;
 }
 
+/* Light Mode iOS Switch Toggles (sharp contrast for both OFF & ON states) */
+html.light label > input.peer + div.bg-obsidian-800 {
+  background-color: #CBD5E1 !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+  box-shadow: inset 0 1.5px 3px rgba(15, 23, 42, 0.14) !important;
+}
+
+html.light label > input.peer + div.bg-obsidian-800::after {
+  background-color: #FFFFFF !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.28) !important;
+}
+
+html.light label > input.peer:checked + div.bg-obsidian-800 {
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%) !important;
+  border-color: #B45309 !important;
+  box-shadow:
+    0 4px 12px rgba(217, 119, 6, 0.35),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35) !important;
+}
+
 html.light #section-profile .bg-black\/40,
 html.light #section-chat .bg-black\/40,
 html.light #modal-user-profile .bg-black\/40,

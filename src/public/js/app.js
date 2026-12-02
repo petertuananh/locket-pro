@@ -12,7 +12,8 @@ const LOCKET_STORAGE_KEYS = {
   uploadMode: 'locket_upload_mode',
   friendsSubtab: 'locket_friends_subtab',
   presetCategory: 'locket_preset_category',
-  activeChatPeer: 'locket_active_chat_peer'
+  activeChatPeer: 'locket_active_chat_peer',
+  cameraFullscreen: 'locket_camera_fullscreen'
 };
 
 const CAMERA_STORAGE_KEYS = {
@@ -174,7 +175,7 @@ let faceMissedFrames = 0;
 let isTimerDrawerOpen = camTimerSeconds > 0;
 let countdownInterval = null;
 let isCountdownActive = false;
-let isCameraTrueFullscreen = false;
+let isCameraTrueFullscreen = getSavedState(LOCKET_STORAGE_KEYS.cameraFullscreen, 'false', ['true', 'false']) === 'true';
 let isQuickTakeHolding = false;
 let recordingCanvasAnimId = null;
 let recordingCanvasStream = null;
@@ -242,6 +243,9 @@ function restoreVisualStateBeforeAuth() {
   if (typeof switchEffectsSheetTab === 'function') {
     switchEffectsSheetTab(activeEffectsSheetTab, false);
   }
+  if (activeTab === 'post' && isCameraTrueFullscreen && typeof toggleCameraFullscreen === 'function') {
+    toggleCameraFullscreen(true, { persist: false, skipIcons: true });
+  }
 }
 
 function getEffectiveTheme(mode) {
@@ -302,6 +306,7 @@ function toggleRememberTabSetting(enabled) {
       saveState(LOCKET_STORAGE_KEYS.uploadMode, currentUploadMode);
       saveState(LOCKET_STORAGE_KEYS.friendsSubtab, currentFriendsSubtab);
       saveState(LOCKET_STORAGE_KEYS.presetCategory, activeCategory);
+      saveState(LOCKET_STORAGE_KEYS.cameraFullscreen, isCameraTrueFullscreen ? 'true' : 'false');
       if (activePeerUid) saveState(LOCKET_STORAGE_KEYS.activeChatPeer, activePeerUid);
       showToast('Đã bật: Sẽ luôn nhớ tab & vị trí khi tải lại trang', 'success');
     } else {
@@ -832,6 +837,12 @@ function switchTab(tabId, options = {}) {
 
   // Tự động bật Camera khi vào tab Camera / Đăng ảnh; dừng webcam khi rời khỏi để tiết kiệm pin
   if (tabId === 'post') {
+    const savedFullscreen = getSavedState(LOCKET_STORAGE_KEYS.cameraFullscreen, 'false', ['true', 'false']) === 'true';
+    if (savedFullscreen) {
+      toggleCameraFullscreen(true, { persist: false, skipIcons: true });
+    } else if (isCameraTrueFullscreen) {
+      toggleCameraFullscreen(false, { persist: false, skipIcons: true });
+    }
     applyUploadModeVisual(currentUploadMode, true);
     applyWebcamModeVisual(webcamMode, true);
     applyWebcamVideoTransform();
@@ -841,7 +852,7 @@ function switchTab(tabId, options = {}) {
     }
   } else {
     disableScreenFlash();
-    if (isCameraTrueFullscreen) toggleCameraFullscreen(false);
+    if (isCameraTrueFullscreen) toggleCameraFullscreen(false, { persist: false, skipIcons: true });
     if (webcamStream) stopWebcam();
   }
 
@@ -4764,12 +4775,16 @@ async function toggleWebcamFlash() {
   }
 }
 
-function toggleCameraFullscreen(forceState = null) {
+function toggleCameraFullscreen(forceState = null, options = {}) {
+  const { persist = true, skipIcons = false } = options;
   const zone = document.getElementById('webcam-zone');
   const btn = document.getElementById('btn-camera-fullscreen');
   if (!zone) return;
 
   isCameraTrueFullscreen = forceState !== null ? Boolean(forceState) : !isCameraTrueFullscreen;
+  if (persist) {
+    saveState(LOCKET_STORAGE_KEYS.cameraFullscreen, isCameraTrueFullscreen ? 'true' : 'false');
+  }
   zone.classList.toggle('camera-true-fullscreen', isCameraTrueFullscreen);
 
   if (btn) {
@@ -4777,7 +4792,7 @@ function toggleCameraFullscreen(forceState = null) {
       ? `<i data-lucide="minimize-2" class="w-4 h-4 text-amber-300"></i>`
       : `<i data-lucide="maximize-2" class="w-4 h-4"></i>`;
     btn.title = isCameraTrueFullscreen ? 'Thu nhỏ màn hình camera' : 'Phóng to toàn màn hình';
-    lucide.createIcons();
+    if (!skipIcons) lucide.createIcons();
   }
 
   requestAnimationFrame(() => syncAllLiquidIndicators(true));
